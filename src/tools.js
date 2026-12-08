@@ -1,6 +1,7 @@
 // Business logic shared by the MCP tools and the website API.
 import { config, producers } from "./config.js";
 import { searchPlaces, score } from "./places.js";
+import { searchDemo } from "./demo-places.js";
 import * as ghl from "./ghl.js";
 import * as store from "./store.js";
 import { assignSwitch } from "./switch.js";
@@ -54,19 +55,59 @@ function publicProducer(p) {
 
 // ---------- search ----------
 
+// Demo data is used only while no Google key is configured.
+export function usingDemoData() {
+  return !config.google.apiKey;
+}
+
+// A partner shown as a regular listing in demo mode (it has no Google place).
+function partnerListing(p) {
+  return {
+    place_id: `partner-${p.id}`,
+    name: p.name,
+    category: p.service === "plumber" ? "Plumber" : p.service === "roofing" ? "Roofing contractor" : p.service,
+    address: `${p.service_area[0]}, IN`,
+    phone: p.demo_phone || p.phone || null,
+    website: p.website || null,
+    maps_url: null,
+    rating: p.demo_rating ?? null,
+    reviews: p.demo_reviews ?? 0,
+    open_now: null,
+    status: "OPERATIONAL",
+    hours: p.demo_hours || null,
+    description: p.description,
+    serves_your_city: true,
+    demo: true,
+  };
+}
+
 export async function searchBusinesses({ service, location, need = "", limit = 5 }) {
-  const canon = canonicalService(service, need);
+  const demo = usingDemoData();
+  let canon = canonicalService(service, need);
   const where = location?.trim() || config.google.defaultCity;
   const available = matchingProducers(service, where, need).map(publicProducer);
 
   let options = [];
   let searchError = null;
+  let outsideArea = false;
   try {
-    const term = GOOGLE_TERMS[canon] || service;
-    const { results } = await searchPlaces(term, where, { limit: Math.max(limit, 1) });
+    let results;
+    if (demo) {
+      const out = searchDemo(service, where, { need, limit: Math.max(limit, 1), score });
+      results = out.results;
+      outsideArea = out.outside_area;
+      if (!SERVICE_ALIASES[canon] && out.service_key) canon = out.service_key;
+      // Partners appear in the list like any other business, ranked by the same score.
+      const partners = producers.filter((p) => available.some((a) => a.producer_id === p.id)).map(partnerListing);
+      results = [...partners, ...results].sort((a, b) => score(b) - score(a)).slice(0, Math.max(limit, 1));
+    } else {
+      const term = GOOGLE_TERMS[canon] || service;
+      ({ results } = await searchPlaces(term, where, { limit: Math.max(limit, 1) }));
+    }
     const producerPlaceIds = new Map(
       producers.filter((p) => p.google_place_id).map((p) => [p.google_place_id, p]),
     );
+    for (const p of producers) producerPlaceIds.set(`partner-${p.id}`, p);
     options = results.map((r) => {
       const prod = producerPlaceIds.get(r.place_id);
       return {
@@ -95,12 +136,17 @@ export async function searchBusinesses({ service, location, need = "", limit = 5
     guidance =
       "No KAI Pulse partner covers this request. Share the top options with name, rating, review count and phone. " +
       "Explain why you suggest the first one (rating, number of reviews). Never call a business 'the best' and never quote prices.";
+  } else if (outsideArea) {
+    guidance = `That location is outside ${config.google.areaName}. Say this version only covers ${config.google.areaName} and ask for a city or ZIP there.`;
   } else {
     guidance =
       "No results were found. Apologise, suggest widening the area or trying a nearby city, or offer a callback from the KAI Pulse team.";
   }
   if (searchError) {
     guidance += " Live search is unavailable right now, so do not invent businesses.";
+  }
+  if (demo && options.length) {
+    guidance += " These are demo listings for testing (fictional businesses). If the caller asks, say this is a test version with sample businesses.";
   }
 
   return {
@@ -110,7 +156,8 @@ export async function searchBusinesses({ service, location, need = "", limit = 5
     kai_partners_available: available,
     options,
     recommended,
-    source: "Google Places",
+    source: demo ? "Demo data" : "Google Places",
+    demo,
     search_error: searchError,
     guidance,
   };

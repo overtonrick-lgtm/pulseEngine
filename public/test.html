@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KAI Pulse - Test lab</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="KAI Pulse home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M3 17h6l3-8 5 15 4-11 2 4h6"/></svg>
+      </span>
+      <span class="brand-name">KAI Pulse<sup>™</sup> <span class="eyebrow" style="margin-left:6px">Test lab</span></span>
+    </a>
+    <nav class="nav">
+      <a href="#status">Status</a>
+      <a href="#agents">Agents</a>
+      <a href="#scenarios">Scenarios</a>
+      <a href="#inspect">Search inspector</a>
+      <a href="/" class="nav-cta">Open the site</a>
+    </nav>
+  </header>
+
+  <main class="lab">
+    <p class="eyebrow">For testers</p>
+    <h1>KAI Pulse test lab</h1>
+    <p class="lede">Check the setup, open each voice agent, run the test scenarios and see exactly what KAI gets back from a search.</p>
+
+    <h2 id="status">System status</h2>
+    <div id="statGrid" class="stat-grid"></div>
+
+    <h2 id="agents">Voice agents</h2>
+    <div id="agentGrid" class="agents"></div>
+
+    <h2 id="scenarios">Test scenarios</h2>
+    <p class="fine" style="margin-bottom:12px">Open the agent, tap the microphone and say the phrase. Then check the expected results.</p>
+    <div id="scenarioList" class="scenarios"></div>
+
+    <h2 id="inspect">Search inspector</h2>
+    <div class="inspector">
+      <form id="inspectForm" class="search">
+        <label class="field"><span>Service</span><select name="service" id="inspectService"></select></label>
+        <label class="field grow"><span>City or ZIP</span><input name="location" value="Carmel" /></label>
+        <label class="field grow"><span>Need (optional)</span><input name="need" placeholder="water heater leaking" /></label>
+        <button class="btn primary" type="submit">Run search</button>
+      </form>
+      <div id="inspectOut"></div>
+    </div>
+
+    <h2>Demo services</h2>
+    <p class="fine" style="margin-bottom:12px">Used only while no Google Places key is set. All demo businesses are fictional.</p>
+    <table class="svc-table"><thead><tr><th>Service</th><th>Key</th><th>KAI partner</th></tr></thead><tbody id="svcRows"></tbody></table>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-links"><a href="/">Home</a><a href="/health">Health JSON</a><a href="/?debug=1#ask">Site with agent buttons</a></div>
+  </footer>
+
+  <script src="/test.js"></script>
+</body>
+</html>

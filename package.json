@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node test/smoke.js"
+    "test": "node test/smoke.js && node test/demo.js"
   },
   "engines": {
     "node": ">=20"

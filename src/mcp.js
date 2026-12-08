@@ -26,7 +26,7 @@ export function buildMcpServer() {
     {
       title: "Search local businesses",
       description:
-        "Find real businesses for a home service in Central Indiana (Google Places) and check which KAI Pulse partners can take the request right now. " +
+        "Find real businesses for a home service in Central Indiana (Google Places, or built-in demo listings while no Google key is set) and check which KAI Pulse partners can take the request right now. " +
         "Call this once you know the service and the caller's city or ZIP. Follow the 'guidance' field when answering.",
       inputSchema: {
         service: z.string().describe("Service needed, e.g. 'plumber', 'roofing', 'electrician'"),

@@ -5,7 +5,8 @@ import { config, producers, paths } from "./config.js";
 import { handleMcpRequest } from "./mcp.js";
 import { placesUsage } from "./places.js";
 import { ghlConfigured } from "./ghl.js";
-import { searchBusinesses, submitConsumerRequest, submitBusinessListing } from "./tools.js";
+import { searchBusinesses, submitConsumerRequest, submitBusinessListing, usingDemoData } from "./tools.js";
+import { demoServices } from "./demo-places.js";
 import { startSession, poll as pollSession } from "./switch.js";
 
 const app = express();
@@ -17,6 +18,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     google_key: Boolean(config.google.apiKey),
+    search_source: usingDemoData() ? "demo" : "google",
     ghl: ghlConfigured(),
     places_usage: placesUsage(),
     producers: producers.map((p) => p.id),
@@ -140,6 +142,9 @@ app.get("/config.js", (_req, res) => {
     resourcesUrl: config.widgets.resourcesUrl,
     areaName: config.google.areaName,
     switchMode: config.switchMode,
+    searchSource: usingDemoData() ? "demo" : "google",
+    crm: ghlConfigured() ? "ghl" : "dry-run",
+    services: demoServices,
     switchDelaySeconds: config.switchDelaySeconds,
     producers: producers.map((p) => ({
       id: p.id,
@@ -161,6 +166,6 @@ app.listen(config.port, () => {
   console.log(`KAI Pulse service on :${config.port}`);
   console.log(`  website  /`);
   console.log(`  MCP      POST /mcp${config.mcpApiKey ? " (key required)" : ""}`);
-  console.log(`  google   ${config.google.apiKey ? "configured" : "MISSING GOOGLE_PLACES_API_KEY"}`);
+  console.log(`  search   ${config.google.apiKey ? "Google Places" : "built-in demo listings (no GOOGLE_PLACES_API_KEY)"}`);
   console.log(`  ghl      ${ghlConfigured() ? "configured" : "dry run (no GHL_PRIVATE_TOKEN / GHL_LOCATION_ID)"}`);
 });

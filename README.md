@@ -22,10 +22,14 @@ The two test partners (KAI Demo Plumbing, KAI Demo Roofing) live in `data/produc
 npm install
 cp .env.example .env    # fill in what you have; GHL can stay empty (dry run)
 node --env-file=.env src/server.js
-npm test                # smoke test with Google and GHL mocked
+npm test                # smoke test (Google and GHL mocked) + demo-mode test
 ```
 
-Open http://localhost:3000. Health check: http://localhost:3000/health
+Open http://localhost:3000. Test lab: http://localhost:3000/test. Health check: http://localhost:3000/health
+
+## Test lab
+
+`/test` shows the setup status (widgets, search source, CRM, switch mode), links to each voice agent, the test scenarios with the phrases to say, and a search inspector that shows the exact result and guidance the MCP tool returns to KAI.
 
 ## Deploy to Render
 
@@ -34,6 +38,10 @@ Open http://localhost:3000. Health check: http://localhost:3000/health
 3. Set the environment variables from `.env.example` in Render → Environment.
 4. Use the **Starter** plan for demos. On the free plan the service sleeps after 15 minutes idle, and the first voice tool call then takes 30–60 seconds, which breaks the conversation.
 5. Your MCP URL for GHL: `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`
+
+## Demo listings (no Google key)
+
+While `GOOGLE_PLACES_API_KEY` is empty, search uses `data/demo-businesses.json`: about 180 fictional businesses across 17 services in Central Indiana, with 555-01xx phone numbers. The site shows a "Test version" strip and "Demo listing" tags, and KAI's guidance says the listings are fictional. As soon as the key is set (and the service restarts), only Google Places is used and the demo file is ignored. The KAI partners (KAI Demo Plumbing, KAI Demo Roofing) appear among the options in both modes.
 
 ## Google Places key
 
