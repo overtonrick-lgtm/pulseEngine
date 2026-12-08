@@ -4,7 +4,7 @@ services:
     runtime: node
     # Free plan sleeps after 15 min idle; the first voice tool call would then wait ~30-60s.
     # Use "starter" for demos, or keep free for development.
-    plan: starter
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health
