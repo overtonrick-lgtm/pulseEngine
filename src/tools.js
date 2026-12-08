@@ -249,7 +249,8 @@ export async function handoffToBusiness(input) {
       await ghl.addNote(contact.id, handoffNote(rec));
 
       const pipelineId = producer.pipeline_id || config.ghl.pipelineId;
-      const stageId = producer.stage_id || config.ghl.newInquiryStageId;
+      const stageId =
+        producer.stage_id || config.ghl.newInquiryStageId || (pipelineId ? await ghl.newInquiryStageId(pipelineId).catch(() => "") : "");
       let opportunity = null;
       let reused = false;
       if (pipelineId && stageId) {
@@ -270,7 +271,7 @@ export async function handoffToBusiness(input) {
         new_contact: contact.isNew,
         opportunity_id: opportunity?.id ?? null,
         opportunity_reused: reused,
-        ...(pipelineId && stageId ? {} : { note: "Set GHL_PIPELINE_ID and GHL_STAGE_NEW_INQUIRY_ID to create opportunities" }),
+        ...(pipelineId && stageId ? {} : { note: "Set GHL_PIPELINE_ID (and check the token has opportunities scopes) to create opportunities" }),
       };
     } catch (err) {
       rec.crm = { status: "error", detail: err.message };

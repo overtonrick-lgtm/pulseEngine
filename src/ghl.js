@@ -102,3 +102,17 @@ export async function createOpportunity({ contactId, name, pipelineId, stageId }
   });
   return data?.opportunity ?? data;
 }
+
+// When GHL_STAGE_NEW_INQUIRY_ID is not set, use the pipeline's stage named
+// "New Inquiry" (or its first stage). Looked up once per pipeline.
+const stageCache = new Map();
+export async function newInquiryStageId(pipelineId) {
+  if (stageCache.has(pipelineId)) return stageCache.get(pipelineId);
+  const data = await call("GET", `/opportunities/pipelines?locationId=${encodeURIComponent(config.ghl.locationId)}`);
+  const pipeline = (data?.pipelines || []).find((p) => p.id === pipelineId);
+  const stages = pipeline?.stages || [];
+  const stage = stages.find((s) => /new\s*inquiry/i.test(s.name)) || stages[0];
+  if (!stage) throw new Error(`Pipeline ${pipelineId} has no stages`);
+  stageCache.set(pipelineId, stage.id);
+  return stage.id;
+}
