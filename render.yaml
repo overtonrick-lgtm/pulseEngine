@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: kai-pulse
+    runtime: node
+    # Free plan sleeps after 15 min idle; the first voice tool call would then wait ~30-60s.
+    # Use "starter" for demos, or keep free for development.
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MCP_API_KEY
+        generateValue: true
+      - key: SWITCH_MODE
+        value: website
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: PLACES_DAILY_LIMIT
+        value: "300"
+      - key: GHL_PRIVATE_TOKEN
+        sync: false
+      - key: GHL_LOCATION_ID
+        sync: false
+      - key: GHL_PIPELINE_ID
+        sync: false
+      - key: GHL_STAGE_NEW_INQUIRY_ID
+        sync: false
+      - key: WIDGET_ID_CONSUMER
+        sync: false
+      - key: WIDGET_ID_PLUMBER
+        sync: false
+      - key: WIDGET_ID_ROOFING
+        sync: false

@@ -1,0 +1,76 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function num(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && value !== undefined && value !== "" ? n : fallback;
+}
+
+export const config = {
+  port: num(process.env.PORT, 3000),
+  publicUrl: process.env.PUBLIC_URL || "",
+
+  // Optional shared secret for the MCP endpoint. Send it as
+  // "Authorization: Bearer <key>" or as ?key=<key> on the MCP URL.
+  mcpApiKey: process.env.MCP_API_KEY || "",
+
+  // How the caller reaches the partner agent after a handoff:
+  //  "website"  - the page swaps to the partner's voice widget automatically (works today)
+  //  "transfer" - GHL Agent Transfer moves the live call (use if it works in the web widget)
+  switchMode: process.env.SWITCH_MODE === "transfer" ? "transfer" : "website",
+  // Seconds the page waits after a handoff so the Consumer KAI can finish speaking.
+  switchDelaySeconds: num(process.env.SWITCH_DELAY_SECONDS, 7),
+
+  google: {
+    apiKey: process.env.GOOGLE_PLACES_API_KEY || "",
+    // Hard stop so the demo can never run up a bill. Google's own quota cap
+    // in the Cloud console should be set too.
+    dailyLimit: num(process.env.PLACES_DAILY_LIMIT, 300),
+    cacheMinutes: num(process.env.PLACES_CACHE_MINUTES, 30),
+    // Demo area: Central Indiana bounding box (lat/lng).
+    area: {
+      low: {
+        latitude: num(process.env.AREA_LOW_LAT, 39.45),
+        longitude: num(process.env.AREA_LOW_LNG, -86.65),
+      },
+      high: {
+        latitude: num(process.env.AREA_HIGH_LAT, 40.25),
+        longitude: num(process.env.AREA_HIGH_LNG, -85.7),
+      },
+    },
+    areaName: process.env.AREA_NAME || "Central Indiana",
+    defaultCity: process.env.AREA_DEFAULT_CITY || "Indianapolis, IN",
+  },
+
+  ghl: {
+    token: process.env.GHL_PRIVATE_TOKEN || "",
+    locationId: process.env.GHL_LOCATION_ID || "",
+    pipelineId: process.env.GHL_PIPELINE_ID || "",
+    newInquiryStageId: process.env.GHL_STAGE_NEW_INQUIRY_ID || "",
+    baseUrl: "https://services.leadconnectorhq.com",
+    version: "2021-07-28",
+  },
+
+  widgets: {
+    consumer: process.env.WIDGET_ID_CONSUMER || "",
+    plumber: process.env.WIDGET_ID_PLUMBER || "",
+    roofing: process.env.WIDGET_ID_ROOFING || "",
+    loaderUrl:
+      process.env.WIDGET_LOADER_URL || "https://widgets.leadconnectorhq.com/loader.js",
+    resourcesUrl:
+      process.env.WIDGET_RESOURCES_URL ||
+      "https://widgets.leadconnectorhq.com/chat-widget/loader.js",
+  },
+};
+
+export const producers = JSON.parse(
+  readFileSync(path.join(root, "data", "producers.json"), "utf8"),
+);
+
+export const paths = {
+  root,
+  public: path.join(root, "public"),
+};

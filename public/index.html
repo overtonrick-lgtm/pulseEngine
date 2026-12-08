@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KAI Pulse - Ask KAI for trusted local pros</title>
+  <meta name="description" content="Talk to KAI and find plumbers, roofers and home service pros in Central Indiana." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="KAI Pulse home">
+      <span class="brand-mark" aria-hidden="true">KP</span>
+      <span class="brand-name">KAI Pulse<sup>™</sup></span>
+    </a>
+    <nav class="nav">
+      <a href="#ask">Ask KAI</a>
+      <a href="#find">Find a pro</a>
+      <a href="#forms" class="nav-cta">List your business</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Ask KAI: voice agent in the middle of the screen -->
+    <section id="ask" class="hero">
+      <p class="eyebrow">Human-Led | AI-Driven</p>
+      <h1>Tell KAI what you need.<br />Get the right local pro.</h1>
+      <p class="lede">Talk to KAI in your browser. No phone call, no app. KAI finds plumbers and roofers near you in <span data-area>Central Indiana</span> and connects you with a partner when one is available.</p>
+
+      <div class="talk-card" aria-live="polite">
+        <div class="orb-wrap">
+          <button id="talkBtn" class="orb" type="button" aria-label="Start talking to KAI">
+            <span class="orb-ring"></span>
+            <span class="orb-ring delay"></span>
+            <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a1 1 0 1 1 2 0 7 7 0 0 1-6 6.93V21a1 1 0 1 1-2 0v-2.07A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0Z"/></svg>
+          </button>
+        </div>
+        <p class="talk-title">Talking to <strong id="agentName">KAI Pulse</strong></p>
+        <p id="refBanner" class="ref-banner" hidden>Your reference: <strong id="refCode"></strong></p>
+        <p id="talkHint" class="talk-hint">Tap to start. Allow the microphone when your browser asks.</p>
+
+        <div class="agent-switch" id="agentSwitch" hidden role="tablist" aria-label="Choose who to talk to (testing)">
+          <a class="pill" data-agent="consumer" href="?agent=consumer#ask">KAI Pulse</a>
+          <a class="pill" data-agent="plumber" href="?agent=plumber#ask">Plumber KAI</a>
+          <a class="pill" data-agent="roofing" href="?agent=roofing#ask">Roofing KAI</a>
+        </div>
+        <p class="fine">Partner agents are demo businesses for testing. Requests are submitted to the business; nothing is booked until they confirm.</p>
+      </div>
+    </section>
+
+    <!-- Search -->
+    <section id="find" class="section">
+      <div class="section-head">
+        <h2>Find a pro</h2>
+        <p>Prefer to type? Search real businesses near you.</p>
+      </div>
+      <form id="searchForm" class="search">
+        <label class="field">
+          <span>Service</span>
+          <select name="service" id="serviceSelect">
+            <option value="plumber">Plumber</option>
+            <option value="roofing">Roofing</option>
+            <option value="electrician">Electrician</option>
+            <option value="hvac">Heating and cooling</option>
+          </select>
+        </label>
+        <label class="field grow">
+          <span>City or ZIP</span>
+          <input name="location" placeholder="Indianapolis, IN or 46220" autocomplete="postal-code" />
+        </label>
+        <button class="btn primary" type="submit">Search</button>
+      </form>
+
+      <div id="searchStatus" class="status" role="status"></div>
+      <div id="partners" class="partners"></div>
+      <ol id="results" class="results"></ol>
+      <p id="attribution" class="attribution" hidden>Business information from Google. Ratings and hours are published data and may not be current.</p>
+    </section>
+
+    <!-- Forms -->
+    <section id="forms" class="section forms">
+      <div class="form-card">
+        <h2>Request a service</h2>
+        <p>Tell us what you need and we'll pass it to a local pro.</p>
+        <form id="requestForm" class="stack" novalidate>
+          <label class="field"><span>Your name</span><input name="name" required autocomplete="name" /></label>
+          <div class="row">
+            <label class="field"><span>Phone</span><input name="phone" type="tel" autocomplete="tel" /></label>
+            <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>Service</span><input name="service" required placeholder="Plumber" /></label>
+            <label class="field"><span>City or ZIP</span><input name="location" required /></label>
+          </div>
+          <label class="field"><span>What's going on?</span><textarea name="details" rows="3" placeholder="Water heater leaking in the basement"></textarea></label>
+          <label class="field"><span>When do you need it?</span><input name="timing" placeholder="This week, mornings" /></label>
+          <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <button class="btn primary" type="submit">Send request</button>
+          <p class="form-msg" role="status"></p>
+        </form>
+      </div>
+
+      <div class="form-card alt" id="business">
+        <h2>List or claim your business</h2>
+        <p>Get your own Business KAI. Our team reviews every request before anything goes live.</p>
+        <form id="businessForm" class="stack" novalidate>
+          <div class="seg" role="radiogroup" aria-label="Request type">
+            <label><input type="radio" name="kind" value="list" checked /> List my business</label>
+            <label><input type="radio" name="kind" value="claim" /> Claim this business</label>
+          </div>
+          <label class="field"><span>Business name</span><input name="business_name" required /></label>
+          <div class="row">
+            <label class="field"><span>Your name</span><input name="owner_name" required autocomplete="name" /></label>
+            <label class="field"><span>Category</span><input name="category" required placeholder="Plumber" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>Phone</span><input name="phone" type="tel" autocomplete="tel" /></label>
+            <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>City</span><input name="city" required /></label>
+            <label class="field"><span>Website</span><input name="website" placeholder="https://" /></label>
+          </div>
+          <input type="hidden" name="place_id" />
+          <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <button class="btn dark" type="submit">Submit for review</button>
+          <p class="form-msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div><strong>KAI Pulse™</strong> by Kennect.AI · Kennect And Interact</div>
+    <div class="fine">Test build for demonstration. KAI shares your details with a business only after you agree.</div>
+  </footer>
+
+  <div id="switchOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="switchTitle">
+    <div class="overlay-card">
+      <span class="badge">Business KAI Available</span>
+      <h2 id="switchTitle">Connecting you to <span id="switchAgent">Plumber KAI</span></h2>
+      <p>Your details were shared with <strong id="switchBiz"></strong> with your permission.</p>
+      <p class="ref">Reference <strong id="switchRef"></strong></p>
+      <p class="countdown">Switching in <span id="switchCount">7</span>s</p>
+      <button id="switchNow" class="btn primary" type="button">Connect now</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

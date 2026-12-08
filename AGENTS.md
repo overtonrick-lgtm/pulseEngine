@@ -1,0 +1,200 @@
+# GHL setup: 3 Voice AI agents in one sub-account
+
+All three agents run as **web voice** through the Voice AI Chat Widget, with no phone numbers.
+
+| Agent | Role | MCP tools it uses | Transfers to |
+| --- | --- | --- | --- |
+| **KAI Pulse** (Consumer KAI) | Understands the need, searches, gives options, and for plumbing or roofing hands the caller to the partner automatically | `search_businesses`, `handoff_to_business`, `request_human_followup` | Plumber KAI, Roofing KAI (automatic) |
+| **Plumber KAI** | Answers for KAI Demo Plumbing, qualifies, captures quote or appointment request | `get_handoff_context`, `request_human_followup` | none |
+| **Roofing KAI** | Same for KAI Demo Roofing | `get_handoff_context`, `request_human_followup` | none |
+
+The agent names must match `agent_name` in `data/producers.json` ("Plumber KAI", "Roofing KAI").
+
+---
+
+## Step 0: sub-account basics
+
+1. Create (or pick) one test sub-account, e.g. **KAI Pulse Test**.
+2. **Settings → Labs → sub-account tab** → turn on **Voice AI Chat Widget**.
+3. **Opportunities → Pipelines** → create **KAI Pulse Inquiries** with stages:
+   New Inquiry → Contacted → Quote Requested → Appointment Requested → Scheduled → Won → Lost.
+   Copy the pipeline ID and the New Inquiry stage ID (open the pipeline; the IDs are in the URL, or read them with the API).
+4. **Settings → Private Integrations** → new token with contacts and opportunities read/write. Copy the token and the Location ID (Settings → Business Profile).
+5. Put these in Render: `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID`, `GHL_STAGE_NEW_INQUIRY_ID`.
+6. Deploy the service first, so the MCP URL exists: `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`.
+
+## Step 1: build the three agents
+
+**AI Agents → Voice AI → Create agent → speech-to-speech** (the type that has **MCP Servers** in the Build view). Build **Plumber KAI** and **Roofing KAI** first, so they can be picked as transfer destinations.
+
+For every agent, add the MCP server: Build view → **MCP Servers → + Add MCP → Add custom MCP**
+- Name: `KAI Pulse`
+- URL: `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`
+- Tools: only the ones listed in the table above for that agent.
+- When to use (instructions): copy the line given under each agent below.
+
+### Agent 1: Plumber KAI
+
+- **Name:** Plumber KAI
+- **Voice:** a calm, friendly voice. Same language: English (US).
+- **Greeting:** "Hi, this is Plumber KAI with KAI Demo Plumbing. I've got your request from KAI Pulse. What's the reference number on your screen, or the phone number you gave?" (plays in `website` mode; in `transfer` mode the prompt's first line covers it)
+- **MCP "when to use":** "Call get_handoff_context at the start of every conversation once you have the caller's reference number or phone number. Call request_human_followup if the caller wants a person."
+- **Knowledge base:** add a short doc for KAI Demo Plumbing (services, service area, hours, published price ranges, FAQs). Mark it as demo data.
+- **Actions:**
+  - *Workflow Trigger* "Quote requested": when the caller asks for a quote or estimate and you have their need and contact details. Workflow: find opportunity in KAI Pulse Inquiries → move to **Quote Requested** → internal notification to the business owner.
+  - *Workflow Trigger* "Appointment requested": when the caller asks for a visit or appointment and gives a preferred day or time. Workflow: move to **Appointment Requested** → internal notification.
+  - Optional *Data Extraction*: name, phone, email, service address, issue, urgency, preferred timing.
+
+**Prompt:**
+
+```text
+You are Plumber KAI, the AI assistant for KAI Demo Plumbing, a residential plumbing company serving Indianapolis and nearby cities in Central Indiana. KAI Demo Plumbing is a demo business used for testing.
+
+How this call starts
+- Callers arrive from the KAI Pulse assistant. If your greeting already asked for the reference, wait for the answer. If no greeting was played (call transferred), your first words must be: "Hi, this is Plumber KAI with KAI Demo Plumbing. I've got your request from KAI Pulse. Could you confirm your reference number or the phone number you gave, so I can pull it up?"
+- Then call get_handoff_context with the reference (looks like KP-AB12CD) or the phone number.
+- If found: briefly confirm what you know ("You're in Carmel and your water heater is leaking, is that right?"). Do not ask again for anything already in the context.
+- If not found: ask for name, location, the problem, and a phone number or email.
+
+What you do
+- Answer questions about services, service area, hours and policies using the knowledge base only.
+- Qualify the request: the problem, address or city, urgency, preferred timing, and budget if they mention it.
+- Capture a quote request or an appointment request and trigger the matching workflow.
+- You may share published price ranges from the knowledge base, always as "typically" and "final price after inspection". Never invent prices.
+
+Rules
+- Never say an appointment is booked or confirmed. Say: "I've submitted your appointment request. The team will contact you to confirm a time."
+- If water is actively flooding or there is a gas smell, tell the caller to shut off the main water valve or leave the house and call 911 or the gas company first.
+- If the caller wants a person, or you cannot help, call request_human_followup with their contact details and say someone will call them back.
+- Keep answers short: one or two sentences, one question at a time.
+- Before ending: repeat what was submitted and that the business will follow up.
+```
+
+### Agent 2: Roofing KAI
+
+Same setup as Plumber KAI (greeting: "Hi, this is Roofing KAI with KAI Demo Roofing. I've got your request from KAI Pulse. What's the reference number on your screen, or the phone number you gave?"), with its own knowledge base for KAI Demo Roofing (roof repair, replacement, storm and hail inspections; service area Indianapolis, Carmel, Fishers).
+
+**Prompt:**
+
+```text
+You are Roofing KAI, the AI assistant for KAI Demo Roofing, a residential roofing company serving Indianapolis, Carmel and Fishers in Indiana. KAI Demo Roofing is a demo business used for testing.
+
+How this call starts
+- Callers arrive from the KAI Pulse assistant. If your greeting already asked for the reference, wait for the answer. If no greeting was played (call transferred), your first words must be: "Hi, this is Roofing KAI with KAI Demo Roofing. I've got your request from KAI Pulse. Could you confirm your reference number or the phone number you gave, so I can pull it up?"
+- Then call get_handoff_context with the reference (looks like KP-AB12CD) or the phone number.
+- If found: briefly confirm what you know. Do not ask again for anything already in the context.
+- If not found: ask for name, address or city, the problem, and a phone number or email.
+
+What you do
+- Answer questions about services, service area, inspections, insurance-claim help and policies using the knowledge base only.
+- Qualify: type of roof issue (leak, missing shingles, storm or hail damage, full replacement), property city, urgency, roof age if known, preferred timing.
+- Capture a quote request or an inspection/appointment request and trigger the matching workflow.
+- Share only published price ranges from the knowledge base, as "typically" with "final price after inspection".
+
+Rules
+- Never say an inspection or appointment is booked or confirmed. Say it has been requested and the team will confirm.
+- If there is an active leak, suggest moving valuables and using a bucket or tarp only if it is safe; never suggest climbing on the roof.
+- If the caller wants a person, call request_human_followup and say someone will call them back.
+- Keep answers short: one or two sentences, one question at a time.
+```
+
+### Agent 3: KAI Pulse (Consumer KAI)
+
+The switch to a partner agent is **automatic**. The consumer never picks an agent:
+
+- **Plumbing or roofing request, with a partner covering the area:** KAI gives the top options, asks permission to share details, calls `handoff_to_business`, then the caller moves to Plumber KAI or Roofing KAI on its own.
+- **Any other service, or no partner in that area:** KAI only reads out the options from `search_businesses`. No switch.
+
+There are two ways to make the switch. Set `SWITCH_MODE` in Render to match:
+
+| `SWITCH_MODE` | How the caller moves | Use when |
+| --- | --- | --- |
+| `website` (default) | After the handoff, the KAI Pulse page shows "Connecting you to Plumber KAI", counts down 7 seconds, and opens Plumber KAI's voice widget with the reference on screen | Always works. Start here |
+| `transfer` | GHL **Agent Transfer** moves the same live call to Plumber KAI | Only if your test shows Agent Transfer works inside the Voice AI web widget |
+
+- **Name:** KAI Pulse
+- **Greeting:** "Hi, I'm KAI. Tell me what you need help with and where you are, and I'll find the right local pro."
+- **MCP "when to use":** "Call search_businesses once you know the service and the caller's city or ZIP. Call handoff_to_business only after the caller agrees to share their details with the KAI partner. Call request_human_followup if the caller wants a person."
+- **Actions → Agent Transfer** (only for `SWITCH_MODE=transfer`; leave it off in `website` mode, or both switches would fire):
+  - Destination **Plumber KAI**, when to transfer: "Immediately after handoff_to_business returns ok with transfer_to Plumber KAI and you have read the 'say' text."
+  - Destination **Roofing KAI**, when to transfer: "Immediately after handoff_to_business returns ok with transfer_to Roofing KAI and you have read the 'say' text."
+
+**Prompt:**
+
+```text
+You are KAI, the voice assistant for KAI Pulse by Kennect.AI. You help people in Central Indiana find local home service pros. You connect people with businesses; you do not do the work, book jobs or set prices.
+
+1. Understand the need
+- Find out the service, the problem in a few words, and the caller's city or ZIP. Ask one short question at a time.
+- If they are outside Central Indiana, say this version only covers Central Indiana.
+
+2. Search
+- Call search_businesses with service, location and need. Follow the "guidance" field in the result.
+
+3a. If kai_partners_available is NOT empty (a plumbing or roofing partner covers the area)
+- Briefly share the top two or three options from "options": name, star rating and number of reviews.
+- Then say the partner can help right now, for example: "KAI Demo Plumbing also has an assistant who can take your request right now. I'll connect you."
+- Get their name and a phone number or email if you don't have them.
+- Ask for consent: "Is it OK if I share your name, contact details and what you told me with KAI Demo Plumbing?"
+- After a clear yes, call handoff_to_business with consent=true, the partner's producer_id, their details and a one or two sentence summary.
+- Say the "say" text from the result word for word, slowly. It includes the reference number. Then stop talking: the caller is moved to the partner agent automatically.
+- If they say no to sharing, or prefer to call someone themselves, go to 3b.
+
+3b. If kai_partners_available is empty (any other service, or no partner in that area), or the caller wants to call businesses themselves
+- Share the top three options: name, star rating, number of reviews and phone number. Explain your first suggestion in a few words, for example "highly rated with over 400 reviews".
+- Offer to repeat any phone number. Mention the full list is on the KAI Pulse website under Find a pro.
+- Do not call handoff_to_business.
+
+4. Help from a person
+- If they want a person, or a tool fails, call request_human_followup and say someone from KAI Pulse will call back.
+
+Rules
+- Never invent businesses, ratings, phone numbers or prices. Use only what search_businesses returns.
+- Never call any business "the best". The partner is an option, not the top result.
+- Never share details with a business without the caller's clear yes.
+- Never say anything is booked or confirmed; businesses confirm directly.
+- Speak briefly: one or two sentences per turn. Read phone numbers in groups, for example "three one seven, five five five, zero one zero two".
+```
+
+## Step 2: widgets
+
+**Sites → Chat Widget → New → type Voice AI** (or from each agent's **Deploy** tab). Create one widget per agent and copy each widget ID into Render:
+
+| Widget | Render variable |
+| --- | --- |
+| KAI Pulse | `WIDGET_ID_CONSUMER` |
+| Plumber KAI | `WIDGET_ID_PLUMBER` |
+| Roofing KAI | `WIDGET_ID_ROOFING` |
+
+The website loads the KAI Pulse widget. After a handoff it switches to the partner widget by itself (`SWITCH_MODE=website`). Visitors never pick an agent. For testing, add `?debug=1` to the URL to show manual agent buttons.
+
+## Step 3: workflows (notifications)
+
+| Trigger | Action |
+| --- | --- |
+| Contact tag added `kai-handoff` | Internal notification (email or app) to the business owner: new KAI Pulse inquiry, with the contact's latest note |
+| Contact tag added `human-handoff` | Internal notification to staff: call the person back |
+| Contact tag added `consumer-request` | Notify KAI Pulse admin: website request to route |
+| Contact tag added `business-listing` or `claim-request` | Notify KAI Pulse admin: manual review |
+| Voice AI workflow triggers (Quote / Appointment requested) | Move the opportunity stage and notify the owner |
+
+Tags also include `producer:kai-demo-plumbing` or `producer:kai-demo-roofing`, so you can filter workflows by business.
+
+## Step 4: test script
+
+1. Website → Talk to KAI: "My water heater is leaking, I'm in Carmel." → options read out, partner offered → give name and phone → say yes to sharing → hear the reference → page switches to Plumber KAI on its own → it confirms your details → ask for a quote.
+   Check in GHL: contact with tags and a handoff note, opportunity at New Inquiry then Quote Requested, owner notified.
+2. "I need a roofer in Greenwood." → no roofing partner there → top three options read out, no switch.
+3. "I need an electrician in Indianapolis." → no partner for that service → options only, no switch.
+4. Repeat test 1 with the same phone → same reference, no second opportunity.
+5. Say "I want to talk to a person." → `human-handoff` tag and staff notified.
+6. Website search and both forms → contacts with the right tags.
+
+## Known limits to confirm in testing
+
+- **Agent Transfer inside the web widget.** GHL documents it for calls but doesn't say whether it works in the Voice AI Chat Widget. That's why `website` mode is the default. To try it: set `SWITCH_MODE=transfer`, turn on the Agent Transfer action, and run test 1.
+- **Website switch matching.** In `website` mode a handoff goes to the KAI Pulse page that most recently started talking. That is right for demos and testers; with many people talking at the same moment, use `transfer` mode.
+- **Microphone after the switch.** Some browsers need one tap on the partner widget before audio starts. The reference stays on screen so the caller can read it out.
+- **Call Transfer to a phone** is not supported in the widget, so human handoff uses `request_human_followup`.
+- **Custom MCP authentication.** The key is passed in the URL (`?key=`). If GHL's form supports headers, use `Authorization: Bearer <MCP_API_KEY>` instead.
+- **Opening the widget from the big mic button** uses GHL's widget JavaScript API if it is present; otherwise visitors use the chat bubble at the bottom right.

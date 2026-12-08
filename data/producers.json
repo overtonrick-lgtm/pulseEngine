@@ -1,0 +1,34 @@
+[
+  {
+    "id": "kai-demo-plumbing",
+    "name": "KAI Demo Plumbing",
+    "service": "plumber",
+    "keywords": ["plumber", "plumbing", "leak", "pipe", "drain", "water heater", "toilet", "sewer", "faucet", "clog"],
+    "service_area": ["Indianapolis", "Carmel", "Fishers", "Noblesville", "Westfield", "Zionsville", "Greenwood", "Avon", "Plainfield", "Brownsburg", "Lawrence", "Beech Grove"],
+    "zip_prefixes": ["460", "461", "462"],
+    "agent_name": "Plumber KAI",
+    "widget": "plumber",
+    "phone": "",
+    "website": "",
+    "description": "Residential plumbing repairs, drain cleaning and water heaters (demo producer).",
+    "google_place_id": "",
+    "pipeline_id": "",
+    "stage_id": ""
+  },
+  {
+    "id": "kai-demo-roofing",
+    "name": "KAI Demo Roofing",
+    "service": "roofing",
+    "keywords": ["roof", "roofer", "roofing", "shingle", "gutter", "leak in roof", "storm damage", "hail"],
+    "service_area": ["Indianapolis", "Carmel", "Fishers"],
+    "zip_prefixes": ["462"],
+    "agent_name": "Roofing KAI",
+    "widget": "roofing",
+    "phone": "",
+    "website": "",
+    "description": "Roof repair, replacement and storm damage inspections (demo producer).",
+    "google_place_id": "",
+    "pipeline_id": "",
+    "stage_id": ""
+  }
+]
