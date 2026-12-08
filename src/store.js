@@ -53,6 +53,31 @@ export function getLatestForContact(key) {
   return id ? byId.get(id) ?? null : null;
 }
 
+// Handoffs waiting to be picked up by the partner agent. When the partner
+// agent calls get_handoff_context with no reference, it gets the newest
+// handoff for its business from the last few minutes (each one only once).
+const RECENT_MS = 5 * 60 * 1000;
+const recent = []; // { inquiry_id, producer_id, at, claimed }
+
+export function markHandoff(inquiryId, producerId) {
+  const now = Date.now();
+  while (recent.length && now - recent[0].at > RECENT_MS) recent.shift();
+  for (let i = recent.length - 1; i >= 0; i--) if (recent[i].inquiry_id === inquiryId) recent.splice(i, 1);
+  recent.push({ inquiry_id: inquiryId, producer_id: producerId, at: now, claimed: false });
+}
+
+export function claimRecentHandoff(producerId) {
+  const now = Date.now();
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const h = recent[i];
+    if (now - h.at > RECENT_MS) break;
+    if (h.claimed || (producerId && h.producer_id !== producerId)) continue;
+    h.claimed = true;
+    return byId.get(h.inquiry_id) ?? null;
+  }
+  return null;
+}
+
 export function newInquiryId() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let s = "";

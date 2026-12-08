@@ -107,6 +107,17 @@ r = await client.callTool({ name: "get_handoff_context", arguments: { phone: "31
 assert.equal(r.structuredContent.context.inquiry_id, inquiryId);
 console.log("✓ context found by inquiry id and by phone");
 
+// 6b. Partner agent asks with no reference: gets the newest handoff to it, once
+r = await client.callTool({ name: "get_handoff_context", arguments: { producer_id: "kai-demo-roofing" } });
+assert.equal(r.structuredContent.found, false, "no roofing handoff yet");
+r = await client.callTool({ name: "get_handoff_context", arguments: { producer_id: "kai-demo-plumbing" } });
+assert.equal(r.structuredContent.found, true);
+assert.equal(r.structuredContent.source, "recent-handoff");
+assert.equal(r.structuredContent.context.inquiry_id, inquiryId);
+r = await client.callTool({ name: "get_handoff_context", arguments: { producer_id: "kai-demo-plumbing" } });
+assert.equal(r.structuredContent.found, false, "each handoff is handed out once");
+console.log("✓ partner gets the latest handoff without a reference");
+
 // 7. Human follow-up
 r = await client.callTool({ name: "request_human_followup", arguments: { name: "Jane", phone: "3175550199", reason: "wants a person" } });
 assert.equal(r.structuredContent.ok, true);

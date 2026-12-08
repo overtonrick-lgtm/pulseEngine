@@ -70,8 +70,10 @@ export function buildMcpServer() {
       title: "Get handoff context",
       description:
         "Used by partner agents (Plumber KAI, Roofing KAI) at the start of a conversation to load what the caller already told KAI Pulse. " +
-        "Look up by inquiry_id if known, otherwise by the caller's phone or email.",
+        "Call it right away with only producer_id (your business): it returns the handoff that was just switched to you. " +
+        "If nothing is found, ask for the reference or phone and call again with inquiry_id, phone or email.",
       inputSchema: {
+        producer_id: z.string().optional().describe("Your business: kai-demo-plumbing or kai-demo-roofing"),
         inquiry_id: z.string().optional().describe("Reference like KP-AB12CD"),
         phone: z.string().optional(),
         email: z.string().optional(),

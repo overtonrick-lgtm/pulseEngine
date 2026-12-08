@@ -297,6 +297,7 @@ export async function handoffToBusiness(input) {
 // In "website" mode the page swaps to the partner's voice agent by itself;
 // in "transfer" mode GHL's Agent Transfer moves the call.
 function switchTo(producer, inquiryId) {
+  store.markHandoff(inquiryId, producer.id);
   if (config.switchMode !== "website") return false;
   return assignSwitch({
     inquiry_id: inquiryId,
@@ -319,8 +320,18 @@ function publicContext(rec) {
   return { ...rest, created_at: new Date(rec.created_at).toISOString() };
 }
 
-export async function getHandoffContext({ inquiry_id, phone, email }) {
+export async function getHandoffContext({ inquiry_id, phone, email, producer_id }) {
   let rec = inquiry_id ? store.getInquiry(inquiry_id) : null;
+  // No reference or contact given: the caller was just switched over, so use
+  // the newest handoff to this business from the last few minutes.
+  if (!rec && !inquiry_id && !phone && !email) {
+    rec = store.claimRecentHandoff(producer_id);
+    if (rec) return { found: true, source: "recent-handoff", context: publicContext(rec) };
+    return {
+      found: false,
+      guidance: "No recent handoff found. Ask for the reference number on their screen or the phone number they gave KAI Pulse, then call this tool again with it.",
+    };
+  }
   if (!rec) {
     const key = store.contactKey({ phone, email });
     if (key) rec = store.getLatestForContact(key);
