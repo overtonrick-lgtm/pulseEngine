@@ -22,7 +22,7 @@ export const config = {
   //  "transfer" - GHL Agent Transfer moves the live call (use if it works in the web widget)
   switchMode: process.env.SWITCH_MODE === "transfer" ? "transfer" : "website",
   // Seconds the page waits after a handoff so the Consumer KAI can finish speaking.
-  switchDelaySeconds: num(process.env.SWITCH_DELAY_SECONDS, 7),
+  switchDelaySeconds: num(process.env.SWITCH_DELAY_SECONDS, 12),
 
   google: {
     apiKey: process.env.GOOGLE_PLACES_API_KEY || "",

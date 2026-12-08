@@ -35,7 +35,7 @@
       stat("Voice widgets", widgetCount === 3 ? "ok" : widgetCount ? "warn" : "bad", `${widgetCount} of 3 connected`, "KAI Pulse, Plumber KAI, Roofing KAI"),
       stat("Business search", demo ? "warn" : "ok", demo ? "Demo listings" : "Google Places", demo ? "Set GOOGLE_PLACES_API_KEY for live data" : usage ? `Today: ${usage.used ?? usage.count ?? 0} of ${usage.limit ?? "?"} calls` : null),
       stat("CRM", cfg.crm === "ghl" ? "ok" : "warn", cfg.crm === "ghl" ? "GoHighLevel" : "Dry run", cfg.crm === "ghl" ? "Contacts and opportunities are saved" : "Set GHL_PRIVATE_TOKEN to save leads"),
-      stat("Agent switch", "ok", cfg.switchMode === "transfer" ? "GHL Agent Transfer" : "Website switch", cfg.switchMode === "transfer" ? "Same call moves to the partner" : `Page switches after ${cfg.switchDelaySeconds || 7}s`),
+      stat("Agent switch", "ok", cfg.switchMode === "transfer" ? "GHL Agent Transfer" : "Website switch", cfg.switchMode === "transfer" ? "Same call moves to the partner" : `Partner call starts by itself ${cfg.switchDelaySeconds || 12}s after the handoff`),
       stat("Partners", cfg.producers.length ? "ok" : "warn", `${cfg.producers.length} KAI partner${cfg.producers.length === 1 ? "" : "s"}`, cfg.producers.map((p) => p.name).join(", ")),
     );
   }

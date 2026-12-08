@@ -109,7 +109,7 @@ There are two ways to make the switch. Set `SWITCH_MODE` in Render to match:
 
 | `SWITCH_MODE` | How the caller moves | Use when |
 | --- | --- | --- |
-| `website` (default) | After the handoff, the KAI Pulse page shows "Connecting you to Plumber KAI", counts down 7 seconds, and opens Plumber KAI's voice widget with the reference on screen | Always works. Start here |
+| `website` (default) | After the handoff, the KAI Pulse page shows "Connecting you to Plumber KAI", waits 12 seconds (`SWITCH_DELAY_SECONDS`) while KAI reads the reference, ends that call, swaps in Plumber KAI's widget without reloading and starts its call by itself. No click needed | Always works. Start here |
 | `transfer` | GHL **Agent Transfer** moves the same live call to Plumber KAI | Only if your test shows Agent Transfer works inside the Voice AI web widget |
 
 - **Name:** KAI Pulse
@@ -194,7 +194,7 @@ Tags also include `producer:kai-demo-plumbing` or `producer:kai-demo-roofing`, s
 
 - **Agent Transfer inside the web widget.** GHL documents it for calls but doesn't say whether it works in the Voice AI Chat Widget. That's why `website` mode is the default. To try it: set `SWITCH_MODE=transfer`, turn on the Agent Transfer action, and run test 1.
 - **Website switch matching.** In `website` mode a handoff goes to the KAI Pulse page that most recently started talking. That is right for demos and testers; with many people talking at the same moment, use `transfer` mode.
-- **Microphone after the switch.** Some browsers need one tap on the partner widget before audio starts. The reference stays on screen so the caller can read it out.
+- **Microphone after the switch.** The page does not reload, so the caller's first tap still allows audio and the partner call starts on its own. If a browser still blocks it, the page says "Tap the microphone" and the reference stays on screen.
 - **Call Transfer to a phone** is not supported in the widget, so human handoff uses `request_human_followup`.
 - **Custom MCP authentication.** The key is passed in the URL (`?key=`). If GHL's form supports headers, use `Authorization: Bearer <MCP_API_KEY>` instead.
 - **Opening the widget from the big mic button** uses GHL's widget JavaScript API if it is present; otherwise visitors use the chat bubble at the bottom right.

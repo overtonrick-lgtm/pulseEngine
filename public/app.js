@@ -7,9 +7,10 @@
   if (DEMO) $("#demoStrip").hidden = false;
 
   // ---------------- Voice agent widget ----------------
-  // GHL's loader renders one chat widget per page, so switching agents reloads
-  // the page with ?agent=<key>. With Agent Transfer configured on the
-  // Consumer KAI, the switch happens inside the call and these pills are a fallback.
+  // The GHL voice widget is a <chat-widget> element in this page (no iframe).
+  // To switch agents we end the current call, swap the widget in place and
+  // start the partner's call ourselves. The page never reloads, so the
+  // visitor's first tap still counts and the browser lets audio start.
   const AGENT_LABELS = { consumer: "KAI Pulse" };
   for (const p of cfg.producers) AGENT_LABELS[p.widget] = p.agent_name;
 
@@ -18,24 +19,34 @@
   if (!(agent in AGENT_LABELS)) agent = "consumer";
   const widgetId = cfg.widgets?.[agent];
 
-  $("#agentName").textContent = AGENT_LABELS[agent];
+  function showAgent(key) {
+    $("#agentName").textContent = AGENT_LABELS[key];
+    document.querySelectorAll(".pill").forEach((pill) => pill.classList.toggle("active", pill.dataset.agent === key));
+  }
+  showAgent(agent);
   // Manual agent buttons are for testing only: add ?debug=1 to the URL.
   if (params.get("debug") === "1") $("#agentSwitch").hidden = false;
   document.querySelectorAll(".pill").forEach((pill) => {
-    const key = pill.dataset.agent;
-    pill.classList.toggle("active", key === agent);
-    if (!cfg.widgets?.[key]) pill.classList.add("disabled");
+    if (!cfg.widgets?.[pill.dataset.agent]) pill.classList.add("disabled");
   });
 
   const hint = $("#talkHint");
-  if (widgetId) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let loads = 0;
+
+  function loadWidget(id) {
+    document.querySelectorAll("chat-widget").forEach((w) => w.remove());
+    document.querySelectorAll("script[data-widget-id]").forEach((x) => x.remove());
     const s = document.createElement("script");
-    s.src = cfg.loaderUrl;
+    s.src = loads++ ? `${cfg.loaderUrl}?t=${Date.now()}` : cfg.loaderUrl; // fresh run of the loader for a swap
     s.async = true;
     s.dataset.resourcesUrl = cfg.resourcesUrl;
-    s.dataset.widgetId = widgetId;
+    s.dataset.widgetId = id;
     document.body.appendChild(s);
-  } else {
+  }
+
+  if (widgetId) loadWidget(widgetId);
+  else {
     hint.textContent = "Voice widget not connected yet. Add the widget ID in the server settings.";
     hint.classList.add("warn");
   }
@@ -49,18 +60,61 @@
     return false;
   }
 
-  $("#talkBtn").addEventListener("click", () => {
-    if (!widgetId) return;
-    if (agent === "consumer") startSwitchSession(); // the newest talker gets the next handoff
-    if (!openWidget()) {
-      hint.textContent = "Loading KAI... if nothing opens, tap the chat button at the bottom right.";
-      setTimeout(openWidget, 1200);
+  // Buttons inside the widget's shadow DOM, matched by their label.
+  function widgetButton(re) {
+    const found = [];
+    const walk = (root) =>
+      root.querySelectorAll("*").forEach((e) => {
+        if (e.shadowRoot) walk(e.shadowRoot);
+        if (e.tagName === "BUTTON" || e.getAttribute("role") === "button") {
+          const host = e.getRootNode()?.host;
+          const label = [e.getAttribute("aria-label"), e.innerText, host?.getAttribute?.("aria-label")].filter(Boolean).join(" ").trim();
+          if (re.test(label) && e.offsetParent !== null) found.push(e);
+        }
+      });
+    const w = document.querySelector("chat-widget");
+    if (w?.shadowRoot) walk(w.shadowRoot);
+    return found[0] || null;
+  }
+
+  // Open the widget and press its call button. Returns true once a call starts.
+  async function startCall(timeoutMs = 15000) {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+      if (widgetButton(/end call/i)) return true; // already in a call
+      if (openWidget()) {
+        await sleep(600);
+        const btn = widgetButton(/call us here|start (a )?call|call now|talk/i);
+        if (btn && !/end/i.test(btn.innerText || "")) {
+          btn.click();
+          await sleep(1500);
+          if (widgetButton(/end call/i)) return true;
+        }
+      }
+      await sleep(500);
     }
+    return false;
+  }
+
+  function endCall() {
+    const btn = widgetButton(/end call/i);
+    if (btn) btn.click();
+  }
+
+  $("#talkBtn").addEventListener("click", async () => {
+    if (!cfg.widgets?.[agent]) return;
+    if (agent === "consumer") startSwitchSession(); // the newest talker gets the next handoff
+    hint.classList.remove("warn");
+    hint.textContent = `Connecting to ${AGENT_LABELS[agent]}...`;
+    const ok = await startCall();
+    hint.textContent = ok
+      ? `You're talking to ${AGENT_LABELS[agent]}. Speak normally.`
+      : "If the call didn't start, press the call button in the chat window at the bottom right.";
   });
 
   // ---------------- Automatic switch to the partner agent ----------------
-  // SWITCH_MODE=website: after Consumer KAI hands off, this page swaps to the
-  // partner's voice agent by itself. SWITCH_MODE=transfer: GHL moves the call.
+  // SWITCH_MODE=website: after KAI Pulse hands off, this page ends that call
+  // and starts the partner agent's call by itself. SWITCH_MODE=transfer: GHL moves the call.
   let sessionId = null;
   let pollTimer = null;
 
@@ -84,10 +138,14 @@
     } catch {}
   }
 
+  function showRef(ref) {
+    $("#refCode").textContent = ref;
+    $("#refBanner").hidden = false;
+  }
+
   function runSwitch(sw) {
     clearInterval(pollTimer);
     pollTimer = null;
-    const target = `?agent=${encodeURIComponent(sw.widget)}&ref=${encodeURIComponent(sw.inquiry_id)}#ask`;
     if (!cfg.widgets?.[sw.widget]) {
       hint.textContent = `${sw.agent_name} isn't connected yet. Your reference is ${sw.inquiry_id}.`;
       hint.classList.add("warn");
@@ -96,36 +154,46 @@
     $("#switchAgent").textContent = sw.agent_name;
     $("#switchBiz").textContent = sw.producer_name;
     $("#switchRef").textContent = sw.inquiry_id;
+    showRef(sw.inquiry_id);
     const overlay = $("#switchOverlay");
     overlay.hidden = false;
-    let left = Number(cfg.switchDelaySeconds) || 7;
+    // Wait while KAI Pulse reads the reference and says goodbye.
+    let left = Number(cfg.switchDelaySeconds) || 12;
     $("#switchCount").textContent = left;
-    const go = () => location.assign(target);
+    let done = false;
+    const go = async () => {
+      if (done) return;
+      done = true;
+      clearInterval(t);
+      $("#switchCount").parentElement.textContent = `Starting ${sw.agent_name}...`;
+      endCall();
+      await sleep(800);
+      agent = sw.widget;
+      showAgent(agent);
+      history.replaceState(null, "", `?agent=${encodeURIComponent(agent)}&ref=${encodeURIComponent(sw.inquiry_id)}#ask`);
+      loadWidget(cfg.widgets[agent]);
+      const ok = await startCall(20000);
+      overlay.hidden = true;
+      hint.textContent = ok
+        ? `You're talking to ${sw.agent_name}. Your reference is ${sw.inquiry_id}.`
+        : `Tap the microphone to talk to ${sw.agent_name}. Your reference is ${sw.inquiry_id}.`;
+      if (!ok) hint.classList.add("warn");
+    };
     $("#switchNow").onclick = go;
-    $("#switchNow").focus();
     const t = setInterval(() => {
       left -= 1;
       $("#switchCount").textContent = Math.max(left, 0);
-      if (left <= 0) {
-        clearInterval(t);
-        go();
-      }
+      if (left <= 0) go();
     }, 1000);
   }
 
   if (agent === "consumer" && widgetId) startSwitchSession();
 
-  // Arrived on a partner agent after a handoff: show the reference and open the widget.
+  // Opened directly on a partner agent (link from the test lab or an old switch).
   const ref = params.get("ref");
   if (ref && agent !== "consumer") {
-    $("#refCode").textContent = ref;
-    $("#refBanner").hidden = false;
-    hint.textContent = `${AGENT_LABELS[agent]} will ask for this reference. Tap the microphone if the call doesn't start.`;
-    let tries = 0;
-    const t = setInterval(() => {
-      tries += 1;
-      if (openWidget() || tries > 20) clearInterval(t);
-    }, 500);
+    showRef(ref);
+    hint.textContent = `Tap the microphone to talk to ${AGENT_LABELS[agent]}. It will ask for this reference.`;
   }
 
   // ---------------- Search ----------------
