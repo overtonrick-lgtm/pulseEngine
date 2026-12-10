@@ -29,9 +29,11 @@ const SERVICE_WORDS = {
   pressure_washing: ["pressure wash", "power wash", "soft wash"],
   locksmith: ["lock", "key", "rekey"],
   water_damage: ["water damage", "flood", "restoration", "mold", "basement water"],
+  windows: ["window", "patio door", "sliding door", "foggy glass"],
+  pet_grooming: ["groom", "dog wash", "pet salon", "nail trim", "de-shed"],
 };
 // Checked first so "roof leak" is roofing and "pressure wash" isn't cleaning.
-const PRIORITY = ["water_damage", "pressure_washing", "gutters", "garage_door", "roofing", "appliance_repair", "plumber", "hvac", "electrician", "tree_service", "pest_control", "landscaping", "painting", "flooring", "locksmith", "cleaning", "handyman"];
+const PRIORITY = ["pet_grooming", "water_damage", "pressure_washing", "gutters", "garage_door", "windows", "roofing", "appliance_repair", "plumber", "hvac", "electrician", "tree_service", "pest_control", "landscaping", "painting", "flooring", "locksmith", "cleaning", "handyman"];
 
 // Word-start match; a few short words must match whole ("ant" not in "want").
 const STRICT = new Set(["ant", "ac", "a/c", "key", "fix", "sink"]);
@@ -55,7 +57,7 @@ export function demoServiceKey(service = "", need = "") {
   return null;
 }
 
-const CITIES = Array.from(new Set(demoBusinesses.flatMap((b) => b.service_cities)));
+export const CITIES = Array.from(new Set(demoBusinesses.flatMap((b) => b.service_cities)));
 const ZIP_CITY = {
   46032: "Carmel", 46033: "Carmel", 46280: "Carmel", 46290: "Carmel", 46082: "Carmel",
   46037: "Fishers", 46038: "Fishers", 46040: "Fishers", 46256: "Fishers",
@@ -65,7 +67,30 @@ const ZIP_CITY = {
   46216: "Lawrence", 46226: "Lawrence", 46235: "Lawrence", 46236: "Lawrence",
   46140: "Greenfield", 46052: "Lebanon", 46075: "Whitestown", 46158: "Mooresville",
   46151: "Martinsville", 46176: "Shelbyville", 46107: "Beech Grove", 46224: "Speedway",
+  46011: "Anderson", 46012: "Anderson", 46013: "Anderson", 46016: "Anderson", 46017: "Anderson",
 };
+
+/**
+ * Find a place the person mentioned. Unlike demoCity(), returns null when no
+ * place is mentioned at all, and { outside: name } for a place we don't cover.
+ */
+export function findLocation(text = "") {
+  const t = String(text);
+  const low = t.toLowerCase();
+  const zip = low.match(/\b(\d{5})\b/)?.[1];
+  if (zip) {
+    const city = ZIP_CITY[zip] || (/^46[0-2]/.test(zip) ? "Indianapolis" : null);
+    return city ? { city, label: `${city} (${zip})` } : { outside: zip };
+  }
+  const city = [...CITIES]
+    .sort((a, b) => b.length - a.length)
+    .find((c) => new RegExp(`\\b${escapeRe(c.toLowerCase())}\\b`).test(low));
+  if (city) return { city, label: city };
+  if (/\bindy\b/.test(low)) return { city: "Indianapolis", label: "Indianapolis" };
+  const other = t.match(/\b(?:in|near|around|from)\s+([A-Z][a-zA-Z]+(?:[ ,]+[A-Z][a-zA-Z]+)?)/);
+  if (other) return { outside: other[1].replace(/,?\s*(IN|Indiana)$/, "").trim() };
+  return null;
+}
 
 /** Resolve a city name or ZIP to one of the demo cities. null = outside the demo area. */
 export function demoCity(location = "") {

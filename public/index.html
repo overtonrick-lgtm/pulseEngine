@@ -1,232 +1,117 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>KAI Pulse - Ask KAI for trusted local pros</title>
-  <meta name="description" content="Talk to KAI and find plumbers, roofers and home service pros in Central Indiana." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KAI Pulse · Ask KAI Anything</title>
+  <meta name="description" content="KAI Pulse by Kennect.AI: ask KAI for what you need, compare local businesses, and talk to their KAI to get a quote or request an appointment.">
+  <link rel="stylesheet" href="/v1.css">
   <script src="/config.js"></script>
+  <script src="/kai.js" defer></script>
+  <script src="/home.js" defer></script>
 </head>
 <body>
-  <div id="demoStrip" class="demo-strip" hidden>
-    Test version: search uses sample businesses until live Google data is connected.
-    <a href="/test">Open the test lab</a>
-  </div>
+  <div class="demo-note" id="demoNote" hidden></div>
 
   <header class="topbar">
-    <a class="brand" href="/" aria-label="KAI Pulse home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M3 17h6l3-8 5 15 4-11 2 4h6"/></svg>
-      </span>
-      <span class="brand-name">KAI Pulse<sup>™</sup></span>
-    </a>
-    <nav class="nav">
-      <a href="#how">How it works</a>
-      <a href="#services">Services</a>
-      <a href="#find">Find a pro</a>
-      <a href="#forms">For businesses</a>
-      <a href="#ask" class="nav-cta">Talk to KAI</a>
-    </nav>
+    <div class="wrap">
+      <a class="logo" href="/" aria-label="KAI Pulse home">
+        <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M1 12h7l3-8 5 15 4-11 2 4h11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>KAI <b>Pulse</b></span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#businesses">For businesses</a>
+        <a class="btn btn-primary btn-sm" href="#businesses">Get Started Free</a>
+      </nav>
+    </div>
   </header>
 
   <main>
-    <!-- Ask KAI -->
-    <section id="ask" class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">Human-Led · AI-Driven</p>
-        <h1>Tell KAI what you need.<br /><span class="grad">Get the right local pro.</span></h1>
-        <p class="lede">Talk to KAI in your browser. No phone call, no app. KAI searches home service pros near you in <span data-area>Central Indiana</span>, reads you the top options, and connects you with a partner business when one can help right away.</p>
-        <ul class="trust">
-          <li><span class="tick" aria-hidden="true">✓</span> Free for homeowners</li>
-          <li><span class="tick" aria-hidden="true">✓</span> You approve before anything is shared</li>
-          <li><span class="tick" aria-hidden="true">✓</span> Ratings and reviews, not ads</li>
-        </ul>
-      </div>
+    <section class="hero">
+      <svg class="pulse-bg" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40h420l30-30 40 60 40-70 30 40h640" fill="none" stroke="#ef4444" stroke-width="3"/></svg>
+      <div class="wrap" style="position:relative">
+        <p class="eyebrow">Kennect And Interact</p>
+        <h1>People. Businesses. <span class="accent">Connected.</span></h1>
+        <p class="lead">Ask KAI for what you need. Compare local businesses, then talk to their KAI to get a quote or request an appointment.</p>
 
-      <div class="talk-card" aria-live="polite">
-        <div class="talk-head">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span>Talking to <strong id="agentName">KAI Pulse</strong></span>
-        </div>
-        <div class="orb-wrap">
-          <button id="talkBtn" class="orb" type="button" aria-label="Start talking to KAI">
-            <span class="orb-ring"></span>
-            <span class="orb-ring delay"></span>
-            <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a1 1 0 1 1 2 0 7 7 0 0 1-6 6.93V21a1 1 0 1 1-2 0v-2.07A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0Z"/></svg>
-          </button>
-        </div>
-        <p id="refBanner" class="ref-banner" hidden>Your reference: <strong id="refCode"></strong></p>
-        <p id="talkHint" class="talk-hint">Tap the microphone to start. Allow the microphone when your browser asks.</p>
+        <form class="askbar" id="askForm" role="search" autocomplete="off">
+          <span class="kai-dot" aria-hidden="true"><svg viewBox="0 0 34 22"><path d="M1 12h7l3-8 5 15 4-11 2 4h11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <label class="sr-only" for="askInput">Ask KAI anything</label>
+          <input id="askInput" name="q" type="text" maxlength="500" placeholder="Ask KAI Anything… e.g. “I need a plumber in Carmel”">
+          <button class="icon-btn" type="button" id="micBtn" aria-label="Speak to KAI" aria-pressed="false"></button>
+          <button class="icon-btn send" type="submit" id="sendBtn" aria-label="Ask KAI"></button>
+        </form>
+        <p class="voice-hint" id="voiceHint" aria-live="polite"></p>
 
-        <div class="say">
-          <p class="say-label">Try saying</p>
-          <div class="say-chips">
-            <span class="chip">"My water heater is leaking, I'm in Carmel."</span>
-            <span class="chip">"I need a roofer in Fishers after the hail."</span>
-            <span class="chip">"Find me an electrician in Indianapolis."</span>
-          </div>
+        <div class="recent">
+          <div class="recent-label" id="recentLabel">Popular searches</div>
+          <div class="chips" id="recentChips"></div>
         </div>
-
-        <div class="agent-switch" id="agentSwitch" hidden role="tablist" aria-label="Choose who to talk to (testing)">
-          <a class="pill" data-agent="consumer" href="?agent=consumer&debug=1#ask">KAI Pulse</a>
-          <a class="pill" data-agent="plumber" href="?agent=plumber&debug=1#ask">Plumber KAI</a>
-          <a class="pill" data-agent="roofing" href="?agent=roofing&debug=1#ask">Roofing KAI</a>
-        </div>
-        <p class="fine">Partner agents are demo businesses for testing. Requests go to the business; nothing is booked until they confirm.</p>
       </div>
     </section>
 
-    <!-- How it works -->
-    <section id="how" class="section">
-      <div class="section-head center">
-        <p class="eyebrow">How it works</p>
-        <h2>From "something's wrong" to the right pro in a minute</h2>
+    <section class="block" id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>People find the right businesses and actually get things done</h2>
+          <p>No forms to hunt for and no endless scrolling. Just say what you need.</p>
+        </div>
+        <div class="steps">
+          <div class="step"><div class="num">1</div><h3>Ask KAI</h3><p>Type or speak what you need and where, like “my water heater is leaking in Fishers”.</p></div>
+          <div class="step"><div class="num">2</div><h3>Compare businesses</h3><p>See ratings, reviews and hours. Ask follow-ups like “who's open now?” or “highest rated”.</p></div>
+          <div class="step"><div class="num">3</div><h3>Talk to their KAI</h3><p>KAI Pulse businesses have their own KAI that answers questions about services, prices and area.</p></div>
+          <div class="step"><div class="num">4</div><h3>Get it done</h3><p>Request a quote or an appointment in the chat, or call the business. You choose who to contact.</p></div>
+        </div>
       </div>
-      <ol class="steps">
-        <li class="step">
-          <span class="step-n">1</span>
-          <h3>Tell KAI what's going on</h3>
-          <p>Say the problem and your city or ZIP. KAI asks one short question at a time.</p>
-        </li>
-        <li class="step">
-          <span class="step-n">2</span>
-          <h3>Hear the top options</h3>
-          <p>KAI reads out well-reviewed local pros with ratings, review counts and phone numbers.</p>
-        </li>
-        <li class="step">
-          <span class="step-n">3</span>
-          <h3>Get connected</h3>
-          <p>If a KAI partner covers your area, KAI asks your permission, then hands you to that business's own assistant.</p>
-        </li>
-      </ol>
     </section>
 
-    <!-- Services -->
-    <section id="services" class="section">
-      <div class="section-head">
-        <p class="eyebrow">Services</p>
-        <h2>What can KAI help with?</h2>
-        <p>Pick a service to see pros near you. Plumbing and roofing have a live partner assistant.</p>
-      </div>
-      <div id="serviceGrid" class="service-grid"></div>
-    </section>
-
-    <!-- Search -->
-    <section id="find" class="section">
-      <div class="section-head">
-        <p class="eyebrow">Find a pro</p>
-        <h2>Prefer to type?</h2>
-        <p>Search businesses near you. The same results KAI reads out on a call.</p>
-      </div>
-      <form id="searchForm" class="search">
-        <label class="field">
-          <span>Service</span>
-          <select name="service" id="serviceSelect">
-            <option value="plumber">Plumber</option>
-            <option value="roofing">Roofing</option>
-            <option value="electrician">Electrician</option>
-            <option value="hvac">Heating and cooling</option>
-          </select>
-        </label>
-        <label class="field grow">
-          <span>City or ZIP</span>
-          <input name="location" placeholder="Carmel, IN or 46220" autocomplete="postal-code" />
-        </label>
-        <button class="btn primary" type="submit">Search</button>
-      </form>
-
-      <div id="searchStatus" class="status" role="status"></div>
-      <div id="partners" class="partners"></div>
-      <ol id="results" class="results"></ol>
-      <p id="attribution" class="attribution" hidden>Business information from Google. Ratings and hours are published data and may not be current.</p>
-    </section>
-
-    <!-- Partners -->
-    <section class="section">
-      <div class="spotlight">
+    <section class="block alt" id="businesses">
+      <div class="wrap split">
         <div>
-          <span class="badge">Business KAI Available</span>
-          <h2>Some businesses answer instantly</h2>
-          <p>KAI Pulse partners have their own AI assistant. When one covers your area, KAI hands you over with your details already filled in, so you never repeat yourself.</p>
+          <p class="eyebrow" style="color:var(--blue)">For businesses</p>
+          <h2 style="font-size:clamp(26px,3.5vw,36px);margin:0 0 12px;color:var(--navy);letter-spacing:-.02em">Get your own KAI and turn conversations into customers</h2>
+          <p style="color:var(--muted);font-size:17px;margin:0">KAI Pulse businesses get a profile and a KAI that answers customers 24/7, takes quote and appointment requests, and sends every lead to your CRM.</p>
+          <ul class="ticks">
+            <li>Stand out with a KAI Pulse Business badge in search results</li>
+            <li>Your KAI answers from your own services, hours, prices and FAQs</li>
+            <li>Quote and appointment requests land in your pipeline with the full chat</li>
+            <li>Already listed? Claim your business to add your KAI</li>
+          </ul>
         </div>
-        <div id="partnerList" class="partner-list"></div>
-      </div>
-    </section>
-
-    <!-- Forms -->
-    <section id="forms" class="section forms">
-      <div class="form-card">
-        <h2>Request a service</h2>
-        <p>Tell us what you need and we'll pass it to a local pro.</p>
-        <form id="requestForm" class="stack" novalidate>
-          <label class="field"><span>Your name</span><input name="name" required autocomplete="name" /></label>
-          <div class="row">
-            <label class="field"><span>Phone</span><input name="phone" type="tel" autocomplete="tel" /></label>
-            <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" /></label>
-          </div>
-          <div class="row">
-            <label class="field"><span>Service</span><input name="service" required placeholder="Plumber" /></label>
-            <label class="field"><span>City or ZIP</span><input name="location" required /></label>
-          </div>
-          <label class="field"><span>What's going on?</span><textarea name="details" rows="3" placeholder="Water heater leaking in the basement"></textarea></label>
-          <label class="field"><span>When do you need it?</span><input name="timing" placeholder="This week, mornings" /></label>
-          <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
-          <button class="btn primary" type="submit">Send request</button>
-          <p class="form-msg" role="status"></p>
-        </form>
-      </div>
-
-      <div class="form-card alt" id="business">
-        <h2>List or claim your business</h2>
-        <p>Get your own Business KAI. Our team reviews every request before anything goes live.</p>
-        <form id="businessForm" class="stack" novalidate>
-          <div class="seg" role="radiogroup" aria-label="Request type">
-            <label><input type="radio" name="kind" value="list" checked /> List my business</label>
-            <label><input type="radio" name="kind" value="claim" /> Claim this business</label>
-          </div>
-          <label class="field"><span>Business name</span><input name="business_name" required /></label>
-          <div class="row">
-            <label class="field"><span>Your name</span><input name="owner_name" required autocomplete="name" /></label>
-            <label class="field"><span>Category</span><input name="category" required placeholder="Plumber" /></label>
-          </div>
-          <div class="row">
-            <label class="field"><span>Phone</span><input name="phone" type="tel" autocomplete="tel" /></label>
-            <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" /></label>
-          </div>
-          <div class="row">
-            <label class="field"><span>City</span><input name="city" required /></label>
-            <label class="field"><span>Website</span><input name="website" placeholder="https://" /></label>
-          </div>
-          <input type="hidden" name="place_id" />
-          <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
-          <button class="btn dark" type="submit">Submit for review</button>
-          <p class="form-msg" role="status"></p>
-        </form>
+        <div class="panel">
+          <h3 style="margin:0 0 4px;color:var(--navy)">Get Started Free</h3>
+          <p style="margin:0 0 16px;color:var(--muted);font-size:15px">Tell us about your business and our team will set up your KAI.</p>
+          <form class="stack" id="bizForm" novalidate>
+            <input type="hidden" name="kind" value="list">
+            <label class="field">Business name<input name="business_name" required maxlength="120"></label>
+            <div class="row">
+              <label class="field">Your name<input name="owner_name" required maxlength="80" autocomplete="name"></label>
+              <label class="field">Category<input name="category" required maxlength="60" placeholder="e.g. Plumber"></label>
+            </div>
+            <div class="row">
+              <label class="field">City<input name="city" required maxlength="80"></label>
+              <label class="field">Website<input name="website" maxlength="200" placeholder="optional"></label>
+            </div>
+            <div class="row">
+              <label class="field">Phone<input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
+              <label class="field">Email<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+            </div>
+            <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <button class="btn btn-primary" type="submit">Get Started Free</button>
+            <p class="form-msg" id="bizMsg" aria-live="polite"></p>
+          </form>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="footer-brand"><strong>KAI Pulse™</strong> by Kennect.AI · Kennect And Interact</div>
-    <div class="footer-links"><a href="#ask">Talk to KAI</a><a href="#find">Find a pro</a><a href="#forms">For businesses</a><a href="/test">Test lab</a></div>
-    <div class="fine">Test build for demonstration. KAI shares your details with a business only after you agree.</div>
-  </footer>
-
-  <div id="switchOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="switchTitle">
-    <div class="overlay-card">
-      <span class="badge">Business KAI Available</span>
-      <h2 id="switchTitle">Connecting you to <span id="switchAgent">Plumber KAI</span></h2>
-      <p>Your details were shared with <strong id="switchBiz"></strong> with your permission.</p>
-      <p class="ref">Reference <strong id="switchRef"></strong></p>
-      <p class="countdown">Switching in <span id="switchCount">7</span>s</p>
-      <button id="switchNow" class="btn primary" type="button">Connect now</button>
+  <footer class="site">
+    <div class="wrap">
+      <a class="logo" href="/"><svg viewBox="0 0 34 22" aria-hidden="true"><path d="M1 12h7l3-8 5 15 4-11 2 4h11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>KAI Pulse</span></a>
+      <span>KAI Pulse by Kennect.AI · Central Indiana test version</span>
+      <span><a href="/voice">Voice agent test</a> · <a href="/test">Test lab</a></span>
     </div>
-  </div>
-
-  <script src="/app.js"></script>
+  </footer>
 </body>
 </html>

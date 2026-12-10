@@ -45,6 +45,13 @@ export const config = {
     defaultCity: process.env.AREA_DEFAULT_CITY || "Indianapolis, IN",
   },
 
+  // Optional: Claude powers the KAI chat when a key is set. Without it the
+  // chat uses the built-in rule-based engine.
+  anthropic: {
+    apiKey: process.env.ANTHROPIC_API_KEY || "",
+    model: process.env.KAI_MODEL || "claude-opus-5-5",
+  },
+
   ghl: {
     token: process.env.GHL_PRIVATE_TOKEN || "",
     locationId: process.env.GHL_LOCATION_ID || "",

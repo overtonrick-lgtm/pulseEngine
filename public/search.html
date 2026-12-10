@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KAI Pulse · Your search</title>
+  <link rel="stylesheet" href="/v1.css">
+  <script src="/config.js"></script>
+  <script src="/kai.js" defer></script>
+  <script src="/search.js" defer></script>
+</head>
+<body>
+  <div class="demo-note" id="demoNote" hidden></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="/" aria-label="KAI Pulse home">
+        <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M1 12h7l3-8 5 15 4-11 2 4h11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>KAI <b>Pulse</b></span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="/#how">How it works</a>
+        <a class="btn btn-primary btn-sm" href="/#businesses">Get Started Free</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="search-top">
+    <div class="wrap">
+      <div class="your-search">Your search<strong id="yourSearch">…</strong></div>
+      <button class="btn btn-outline btn-sm" type="button" id="editBtn">Edit Search</button>
+      <a class="btn btn-ghost btn-sm" href="/">New search</a>
+    </div>
+  </div>
+
+  <main class="thread" id="thread" aria-live="polite"></main>
+
+  <div class="followbar">
+    <form class="askbar" id="askForm" autocomplete="off">
+      <label class="sr-only" for="askInput">Ask KAI a follow-up</label>
+      <input id="askInput" type="text" maxlength="500" placeholder="Ask a follow-up… “who's open now?”, “what about Fishers?”">
+      <button class="icon-btn" type="button" id="micBtn" aria-label="Speak to KAI" aria-pressed="false"></button>
+      <button class="icon-btn send" type="submit" id="sendBtn" aria-label="Send"></button>
+    </form>
+    <p class="voice-hint" id="voiceHint" aria-live="polite"></p>
+  </div>
+</body>
+</html>

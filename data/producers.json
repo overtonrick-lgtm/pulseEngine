@@ -45,7 +45,49 @@
     "demo_hours": "Mon-Sat 7am-7pm, emergencies 24/7",
     "google_place_id": "",
     "pipeline_id": "",
-    "stage_id": ""
+    "stage_id": "",
+    "category": "Plumber",
+    "city": "Indianapolis",
+    "years_in_business": 14,
+    "emergency": true,
+    "tagline": "Fast, friendly plumbing across Central Indiana",
+    "about": "KAI Demo Plumbing is a demo residential plumbing company. It handles leaks, drains, water heaters and fixture installs, with emergency service around the clock.",
+    "services": [
+      "Leak detection and repair",
+      "Drain and sewer cleaning",
+      "Water heater repair and replacement",
+      "Toilet, faucet and sink installs",
+      "Sump pumps",
+      "24/7 emergency service"
+    ],
+    "prices": [
+      {
+        "item": "Service call / diagnostic",
+        "range": "$89 - $129"
+      },
+      {
+        "item": "Drain cleaning",
+        "range": "$150 - $300"
+      },
+      {
+        "item": "Water heater replacement (40-50 gal)",
+        "range": "$1,400 - $2,600"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "Do you charge for estimates?",
+        "a": "Quotes for planned work are free. A diagnostic visit has a service-call fee that is credited if you go ahead with the repair."
+      },
+      {
+        "q": "Do you offer emergency service?",
+        "a": "Yes, 24/7 for active leaks and no-water situations."
+      },
+      {
+        "q": "Are you licensed and insured?",
+        "a": "Yes (demo business)."
+      }
+    ]
   },
   {
     "id": "kai-demo-roofing",
@@ -80,6 +122,195 @@
     "demo_hours": "Mon-Fri 8am-6pm, Sat 9am-2pm",
     "google_place_id": "",
     "pipeline_id": "",
-    "stage_id": ""
+    "stage_id": "",
+    "category": "Roofing contractor",
+    "city": "Carmel",
+    "years_in_business": 21,
+    "emergency": false,
+    "tagline": "Roof repair, replacement and storm inspections",
+    "about": "KAI Demo Roofing is a demo residential roofing company serving Indianapolis, Carmel and Fishers. It repairs leaks, replaces roofs and helps homeowners with storm and hail claims.",
+    "services": [
+      "Roof leak repair",
+      "Shingle repair",
+      "Full roof replacement",
+      "Storm and hail damage inspections",
+      "Insurance claim help",
+      "Gutter guards"
+    ],
+    "prices": [
+      {
+        "item": "Roof inspection",
+        "range": "Free"
+      },
+      {
+        "item": "Leak repair",
+        "range": "$300 - $1,200"
+      },
+      {
+        "item": "Asphalt roof replacement",
+        "range": "$9,000 - $18,000"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "Do you help with insurance claims?",
+        "a": "Yes. We inspect the roof, document the damage and can meet your adjuster."
+      },
+      {
+        "q": "How long does a replacement take?",
+        "a": "Most homes take one to two days once materials arrive."
+      }
+    ]
+  },
+  {
+    "phone": "",
+    "website": "",
+    "google_place_id": "",
+    "pipeline_id": "",
+    "stage_id": "",
+    "id": "kai-demo-windows",
+    "name": "KAI Demo Windows",
+    "service": "windows",
+    "category": "Window installer",
+    "city": "Fishers",
+    "keywords": [
+      "window",
+      "windows",
+      "patio door",
+      "glass"
+    ],
+    "service_area": [
+      "Indianapolis",
+      "Carmel",
+      "Fishers",
+      "Noblesville",
+      "Westfield",
+      "Zionsville",
+      "Anderson",
+      "Greenwood"
+    ],
+    "zip_prefixes": [
+      "460",
+      "461",
+      "462"
+    ],
+    "agent_name": "Windows KAI",
+    "widget": "",
+    "description": "Replacement windows and patio doors with free in-home quotes (demo producer).",
+    "demo_phone": "(317) 555-0198",
+    "demo_rating": 4.8,
+    "demo_reviews": 174,
+    "demo_hours": "Mon-Sat 8am-6pm",
+    "years_in_business": 12,
+    "emergency": false,
+    "tagline": "New windows, measured and quoted at your home",
+    "about": "KAI Demo Windows is a demo window and door company. It replaces windows and patio doors and offers free in-home measurements and quotes.",
+    "services": [
+      "Replacement windows",
+      "New construction windows",
+      "Patio and sliding doors",
+      "Foggy glass repair",
+      "Free in-home measurement"
+    ],
+    "prices": [
+      {
+        "item": "Vinyl replacement window (installed)",
+        "range": "$550 - $950 per window"
+      },
+      {
+        "item": "Fiberglass replacement window",
+        "range": "$900 - $1,500 per window"
+      },
+      {
+        "item": "Sliding patio door",
+        "range": "$2,200 - $4,500"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "Is the quote free?",
+        "a": "Yes. We measure at your home and give a written quote at no cost."
+      },
+      {
+        "q": "How long until install?",
+        "a": "Windows are custom made, typically 4 to 6 weeks after you order."
+      }
+    ]
+  },
+  {
+    "phone": "",
+    "website": "",
+    "google_place_id": "",
+    "pipeline_id": "",
+    "stage_id": "",
+    "id": "kai-demo-grooming",
+    "name": "KAI Demo Pet Grooming",
+    "service": "pet_grooming",
+    "category": "Pet groomer",
+    "city": "Indianapolis",
+    "keywords": [
+      "groom",
+      "grooming",
+      "groomer",
+      "dog wash",
+      "nail trim"
+    ],
+    "service_area": [
+      "Indianapolis",
+      "Carmel",
+      "Fishers",
+      "Lawrence",
+      "Beech Grove",
+      "Speedway",
+      "Greenwood"
+    ],
+    "zip_prefixes": [
+      "460",
+      "461",
+      "462"
+    ],
+    "agent_name": "Grooming KAI",
+    "widget": "",
+    "description": "Dog and cat grooming by appointment (demo producer).",
+    "demo_phone": "(317) 555-0199",
+    "demo_rating": 4.9,
+    "demo_reviews": 301,
+    "demo_hours": "Tue-Sat 8am-5pm",
+    "years_in_business": 7,
+    "emergency": false,
+    "tagline": "Gentle grooming for dogs and cats",
+    "about": "KAI Demo Pet Grooming is a demo grooming salon. It offers baths, breed cuts, nail trims and de-shedding by appointment.",
+    "services": [
+      "Bath and brush",
+      "Full groom and breed cuts",
+      "Nail trim",
+      "De-shedding treatment",
+      "Puppy first groom",
+      "Cat grooming"
+    ],
+    "prices": [
+      {
+        "item": "Small dog full groom",
+        "range": "$55 - $70"
+      },
+      {
+        "item": "Large dog full groom",
+        "range": "$80 - $110"
+      },
+      {
+        "item": "Nail trim",
+        "range": "$15"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "How long does a groom take?",
+        "a": "Usually two to three hours. We text you when your pet is ready."
+      },
+      {
+        "q": "Do you need vaccination records?",
+        "a": "Yes, rabies vaccination is required."
+      }
+    ]
   }
 ]

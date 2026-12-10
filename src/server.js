@@ -8,6 +8,11 @@ import { ghlConfigured } from "./ghl.js";
 import { searchBusinesses, submitConsumerRequest, submitBusinessListing, usingDemoData } from "./tools.js";
 import { demoServices } from "./demo-places.js";
 import { startSession, poll as pollSession } from "./switch.js";
+import { kaiChat, usingClaude } from "./kai-engine.js";
+import { getBusiness } from "./kai-search.js";
+import { businessChat, greeting } from "./business-kai.js";
+import { submitBusinessRequest } from "./leads.js";
+import path from "node:path";
 
 const app = express();
 app.set("trust proxy", 1); // Render sits behind a proxy
@@ -19,6 +24,7 @@ app.get("/health", (_req, res) => {
     ok: true,
     google_key: Boolean(config.google.apiKey),
     search_source: usingDemoData() ? "demo" : "google",
+    kai_engine: usingClaude() ? "claude" : "rules",
     ghl: ghlConfigured(),
     places_usage: placesUsage(),
     producers: producers.map((p) => p.id),
@@ -127,6 +133,68 @@ app.get("/api/session/:id", pollLimiter, (req, res) => {
   res.status(out.ok ? 200 : 404).json(out);
 });
 
+// ---------- V1: Ask KAI, business profiles, Business KAI ----------
+const chatLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
+const historySchema = z
+  .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(2000) }))
+  .max(30)
+  .optional();
+
+app.post("/api/kai/chat", chatLimiter, async (req, res) => {
+  const parsed = z
+    .object({ message: z.string().trim().min(1).max(500), state: z.record(z.any()).optional(), history: historySchema })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Type what you need help with." });
+  try {
+    res.json(await kaiChat(parsed.data));
+  } catch (err) {
+    console.error("[kai]", err);
+    res.status(500).json({ error: "KAI couldn't answer just now. Please try again." });
+  }
+});
+
+app.get("/api/business/:id", (req, res) => {
+  const b = getBusiness(req.params.id);
+  if (!b) return res.status(404).json({ error: "We couldn't find that business. Search again from the home page." });
+  res.json({ business: b, kai: b.member ? greeting(b) : null });
+});
+
+app.post("/api/business/:id/chat", chatLimiter, async (req, res) => {
+  const b = getBusiness(req.params.id);
+  if (!b?.member) return res.status(404).json({ error: "This business doesn't have a KAI yet." });
+  const parsed = z.object({ message: z.string().trim().min(1).max(500), history: historySchema }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Type a question." });
+  try {
+    res.json(await businessChat(b, parsed.data));
+  } catch (err) {
+    console.error("[business-kai]", err);
+    res.status(500).json({ error: "KAI couldn't answer just now. Please try again." });
+  }
+});
+
+const leadSchema = z
+  .object({
+    type: z.enum(["quote", "appointment"]),
+    name: z.string().trim().min(1).max(80),
+    location: z.string().max(80).optional(),
+    details: z.string().max(1000).optional(),
+    preferred_time: z.string().max(120).optional(),
+    consent: z.literal(true, { errorMap: () => ({ message: "Please agree to share your details with the business." }) }),
+    transcript: historySchema,
+    ...contactFields,
+  })
+  .refine(hasContact, { message: "Add a phone number or email." })
+  .refine((d) => d.type !== "appointment" || d.preferred_time, { message: "Add a preferred day or time." });
+
+app.post("/api/business/:id/request", apiLimiter, async (req, res) => {
+  const parsed = leadSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Check the form fields." });
+  const out = await submitBusinessRequest({ ...parsed.data, business_id: req.params.id });
+  res.status(out.ok ? 200 : out.status || 400).json(out);
+});
+
+app.get("/business/:id", (_req, res) => res.sendFile(path.join(paths.public, "business.html")));
+
 app.post("/api/forms/request", apiLimiter, formHandler(consumerSchema, submitConsumerRequest));
 app.post("/api/forms/business", apiLimiter, formHandler(businessSchema, submitBusinessListing));
 
@@ -143,6 +211,7 @@ app.get("/config.js", (_req, res) => {
     areaName: config.google.areaName,
     switchMode: config.switchMode,
     searchSource: usingDemoData() ? "demo" : "google",
+    kaiEngine: usingClaude() ? "claude" : "rules",
     crm: ghlConfigured() ? "ghl" : "dry-run",
     services: demoServices,
     switchDelaySeconds: config.switchDelaySeconds,
@@ -167,5 +236,6 @@ app.listen(config.port, () => {
   console.log(`  website  /`);
   console.log(`  MCP      POST /mcp${config.mcpApiKey ? " (key required)" : ""}`);
   console.log(`  search   ${config.google.apiKey ? "Google Places" : "built-in demo listings (no GOOGLE_PLACES_API_KEY)"}`);
+  console.log(`  kai chat ${usingClaude() ? "Claude (" + config.anthropic.model + ")" : "built-in rules (no ANTHROPIC_API_KEY)"}`);
   console.log(`  ghl      ${ghlConfigured() ? "configured" : "dry run (no GHL_PRIVATE_TOKEN / GHL_LOCATION_ID)"}`);
 });

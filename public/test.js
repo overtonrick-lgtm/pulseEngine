@@ -44,7 +44,7 @@
   function agentLink(key, ref) {
     const qs = new URLSearchParams({ agent: key, debug: "1" });
     if (ref) qs.set("ref", ref);
-    return `/?${qs}#ask`;
+    return `/voice?${qs}#ask`;
   }
 
   function loadAgents() {
@@ -130,7 +130,7 @@
     {
       title: "Website search and forms",
       phrase: "Use Find a pro, Request a service and List your business on the home page.",
-      link: "/#find",
+      link: "/voice#find",
       expect: ["Search shows options and the partner card.", "Forms create contacts tagged consumer-request or business-listing."],
     },
   ];

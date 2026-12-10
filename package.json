@@ -7,12 +7,13 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node test/smoke.js && node test/demo.js"
+    "test": "node test/smoke.js && node test/demo.js && node test/v1.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "express": "^5.3.0",
     "express-rate-limit": "^8.2.1",

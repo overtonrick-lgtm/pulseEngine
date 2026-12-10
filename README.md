@@ -1,9 +1,20 @@
 # KAI Pulse test build
 
-One small Node service, deployed on Render, that does two jobs:
+One small Node service, deployed on Render, with three parts:
 
-1. **Website** (`/`): the Ask KAI voice agent in the centre of the page, a "Find a pro" search with live Google results, Business KAI Available / Claim This Business cards, and two forms (request a service; list or claim a business).
-2. **MCP server** (`POST /mcp`): tools that GHL Voice AI agents call during a conversation.
+1. **V1 website** (the client's Phase 01 flow, built around a conversation):
+   - `/` Home (01B): one **Ask KAI Anything** bar, typed or spoken (browser speech recognition), and four recent-search shortcuts for this browser session. The defaults are Find a plumber near me, Find a roofer near me, Get a quote for new windows and Book a dog groomer.
+   - `/search` The conversation: KAI's answer, visual result cards, and follow-ups such as "highest rated", "open now", "only KAI Pulse businesses", "what about Fishers?", See More, or another service. Cards for **KAI Pulse businesses** have Talk to KAI and Request a Quote. Other businesses have Call, Get Directions and Claim This Business.
+   - `/business/:id` The business profile. Members get a **Business KAI** chat that answers from their own services, hours, area, published price ranges and FAQs, with **Request a Quote**, **Schedule an Appointment** and **Call Business**. Requests go to GHL as a contact with tags, a note (request + chat transcript) and an opportunity at Quote Requested or Appointment Requested.
+   - The consumer always chooses the business. Nothing switches automatically.
+2. **MCP server** (`POST /mcp`): tools for the GHL Voice AI agents (the earlier voice test, still at `/voice`).
+3. **Test lab** (`/test`).
+
+**Who answers in the chat.** Without `ANTHROPIC_API_KEY`, both KAIs use a built-in rule-based engine (works offline, deterministic). With the key, Claude (`claude-opus-5-5`, low effort, server-side refusal fallback on) writes the replies. The business list always comes from our own search, never from the model. If Claude fails, the chat falls back to the rules. `/health` shows `kai_engine`.
+
+**Members.** KAI Pulse businesses live in `data/producers.json`: KAI Demo Plumbing, KAI Demo Roofing, KAI Demo Windows and KAI Demo Pet Grooming. Each has its profile content (services, prices, FAQs). Adding a member is an edit to that file.
+
+### Voice agents (GHL, `/voice`)
 
 | MCP tool | Used by | What it does |
 | --- | --- | --- |
@@ -22,7 +33,7 @@ The two test partners (KAI Demo Plumbing, KAI Demo Roofing) live in `data/produc
 npm install
 cp .env.example .env    # fill in what you have; GHL can stay empty (dry run)
 node --env-file=.env src/server.js
-npm test                # smoke test (Google and GHL mocked) + demo-mode test
+npm test                # smoke test (Google and GHL mocked) + demo-mode test + V1 test
 ```
 
 Open http://localhost:3000. Test lab: http://localhost:3000/test. Health check: http://localhost:3000/health

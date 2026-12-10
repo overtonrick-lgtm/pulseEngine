@@ -65,7 +65,7 @@ function partnerListing(p) {
   return {
     place_id: `partner-${p.id}`,
     name: p.name,
-    category: p.service === "plumber" ? "Plumber" : p.service === "roofing" ? "Roofing contractor" : p.service,
+    category: p.category || p.service,
     address: `${p.service_area[0]}, IN`,
     phone: p.demo_phone || p.phone || null,
     website: p.website || null,
