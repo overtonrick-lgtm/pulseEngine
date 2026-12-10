@@ -185,6 +185,8 @@ To set up the chat:
 2. **Sites → Chat Widget → New → Chat** (not Voice AI). Copy its widget ID.
 3. In Render: `CHAT_WIDGET_ID=<id>` for every KAI Pulse business, or `CHAT_WIDGET_ID_PLUMBER`, `CHAT_WIDGET_ID_ROOFING` and so on for one business. Leave empty to keep the built-in chat.
 
+Set up in the test sub-account: Conversation AI agent **KAI Pulse Business Chat** (prompt-based, Auto-Pilot, covers all four demo businesses) answering Live chat on the widget **Business KAI Chat Widget**, ID `6b1b27b10f7b09556681d2e4`. Render: `CHAT_WIDGET_ID=6b1b27b10f7b09556681d2e4`.
+
 Only one GHL widget can be on a page at a time, so the page swaps between the chat and voice widgets without reloading. A sub-account usually has one Conversation AI bot on Live Chat, so the demo businesses in one sub-account share it; a real member has its own sub-account and its own bot.
 
 Fictional demo numbers (555-0100 to 555-0199) are shown as "demo number" and never offered as a Call button.
