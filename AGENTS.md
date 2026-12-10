@@ -172,6 +172,23 @@ Rules
 
 The website loads the KAI Pulse widget. After a handoff it switches to the partner widget by itself (`SWITCH_MODE=website`). Visitors never pick an agent. For testing, add `?debug=1` to the URL to show manual agent buttons.
 
+## Step 2b: business pages (Voice AI and Conversation AI)
+
+Each KAI Pulse business page (`/business/kai-demo-plumbing` and so on) can connect to that business's GHL agents:
+
+- **Talk to Plumber KAI** button: loads the business's Voice AI widget (`WIDGET_ID_PLUMBER`, `WIDGET_ID_ROOFING`, `WIDGET_ID_WINDOWS`, `WIDGET_ID_GROOMING`) and starts the call.
+- **Chat:** if a Conversation AI chat widget is set, the page chat runs in GHL's chat window (Open Chat) instead of the built-in Business KAI. Request a Quote and Schedule an Appointment stay on the page and still go to the pipeline.
+
+To set up the chat:
+
+1. **AI Agents → Conversation AI** → create the bot for the business: knowledge base, the same rules as the voice prompt (never confirm bookings, published price ranges only), and Quote / Appointment actions. Turn it on (Auto-Pilot) for the **Live Chat** channel.
+2. **Sites → Chat Widget → New → Chat** (not Voice AI). Copy its widget ID.
+3. In Render: `CHAT_WIDGET_ID=<id>` for every KAI Pulse business, or `CHAT_WIDGET_ID_PLUMBER`, `CHAT_WIDGET_ID_ROOFING` and so on for one business. Leave empty to keep the built-in chat.
+
+Only one GHL widget can be on a page at a time, so the page swaps between the chat and voice widgets without reloading. A sub-account usually has one Conversation AI bot on Live Chat, so the demo businesses in one sub-account share it; a real member has its own sub-account and its own bot.
+
+Fictional demo numbers (555-0100 to 555-0199) are shown as "demo number" and never offered as a Call button.
+
 ## Step 3: workflows (notifications)
 
 | Trigger | Action |

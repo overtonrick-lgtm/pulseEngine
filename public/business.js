@@ -1,7 +1,11 @@
-// Business profile + Business KAI chat (Request a Quote / Schedule an
-// Appointment / Call Business). Non-members get Call, Directions and Claim.
+// Business profile + Business KAI (Request a Quote / Schedule an Appointment).
+// When the business has GHL widgets set (see ghlWidgetsFor in src/config.js):
+//  - Voice AI widget: "Talk to <agent>" starts a voice call with its agent.
+//  - Conversation AI chat widget: the chat runs in GHL's chat window instead
+//    of the built-in Business KAI.
+// Non-members get Call, Directions and Claim. Fictional 555 numbers are never dialable.
 (function () {
-  const { ICONS, PULSE_SVG, esc, tile, ratingLine, telHref, mapsHref, post, demoBanner } = window.KAI;
+  const { ICONS, PULSE_SVG, esc, tile, ratingLine, telHref, isDemoPhone, callable, ghl, mapsHref, post, demoBanner } = window.KAI;
   const $ = (id) => document.getElementById(id);
   demoBanner();
 
@@ -15,6 +19,9 @@
   let busy = false;
   let openForm = null; // "quote" | "appointment" | null
   const chatKey = () => `kai_biz_${biz.id}`;
+  const voiceId = () => biz?.ghl?.voice || "";
+  const ghlChatId = () => biz?.ghl?.chat || "";
+  const agentName = (b) => b.agent_name || `${b.name} KAI`;
 
   function contactMemory() {
     try { return JSON.parse(sessionStorage.getItem("kai_contact") || "{}"); } catch { return {}; }
@@ -27,9 +34,10 @@
       ? `<span class="biz-badge">${PULSE_SVG} KAI Pulse Business</span>`
       : `<span class="biz-badge off">Not yet a KAI Pulse business</span>`;
     const actions = b.member
-      ? `<a class="btn btn-primary" href="#chat" id="talkBtn">Talk to KAI</a>
-         ${b.phone ? `<a class="btn btn-outline" href="${telHref(b.phone)}">Call Business</a>` : ""}`
-      : `${b.phone ? `<a class="btn btn-primary" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
+      ? `${b.ghl?.voice ? `<button class="btn btn-primary" type="button" data-voice>${ICONS.mic || ""} Talk to ${esc(agentName(b))}</button>` : ""}
+         <a class="btn ${b.ghl?.voice ? "btn-outline" : "btn-primary"}" href="#chat" id="talkBtn">Chat with KAI</a>
+         ${callable(b) ? `<a class="btn btn-outline" href="${telHref(b.phone)}">Call Business</a>` : ""}`
+      : `${callable(b) ? `<a class="btn btn-primary" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
          <a class="btn btn-outline" href="${esc(mapsHref(b))}" target="_blank" rel="noopener">Get Directions</a>`;
     return `<section class="profile-hero"><div class="wrap">
       <div class="biz-img" style="--tile:${t.color}" aria-hidden="true">${t.emoji}</div>
@@ -46,7 +54,7 @@
   function factsHTML(b) {
     const rows = [
       ["Hours", b.hours],
-      ["Phone", b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : null],
+      ["Phone", !b.phone ? null : isDemoPhone(b.phone) ? `${esc(b.phone)} <span class="fine">(demo number, not in service)</span>` : `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>`],
       ["Location", esc(b.address || b.city)],
       ["Service area", b.service_area?.length ? esc(b.service_area.join(", ")) : null],
       ["In business", b.years_in_business ? `${b.years_in_business} years` : null],
@@ -97,29 +105,38 @@
     if (!b.member) {
       return `<div class="panel">
         <h2>Not yet a KAI Pulse business</h2>
-        <p style="margin:0 0 16px;color:var(--muted)">${esc(b.name)} doesn't have a KAI yet, so you can't chat with them here. Call them directly or get directions.</p>
+        <p style="margin:0 0 16px;color:var(--muted)">${esc(b.name)} doesn't have a KAI yet, so you can't chat with them here. ${callable(b) ? "Call them directly or get directions." : "Get directions or visit them."}</p>
         <div style="display:grid;gap:10px">
-          ${b.phone ? `<a class="btn btn-primary" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
+          ${callable(b) ? `<a class="btn btn-primary" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
           ${b.website ? `<a class="btn btn-outline" href="${esc(b.website)}" target="_blank" rel="noopener">Visit Website</a>` : ""}
           <a class="btn btn-outline" href="${esc(mapsHref(b))}" target="_blank" rel="noopener">Get Directions</a>
           <a class="btn btn-ghost" href="#claim">Claim This Business</a>
         </div>
       </div>`;
     }
+    const voice = b.ghl?.voice
+      ? `<div class="kai-voice">
+          <button class="btn btn-dark" type="button" data-voice>${ICONS.mic || ""} Talk to ${esc(agentName(b))}</button>
+          <p class="fine" id="voiceHint" aria-live="polite">Voice call with the business's AI assistant. Allow the microphone when asked.</p>
+        </div>`
+      : "";
+    const ghlChat = Boolean(b.ghl?.chat);
     return `<div class="panel kai-chat" id="chat">
       <div class="kai-chat-head"><div class="avatar" aria-hidden="true">${PULSE_SVG}</div>
-        <div><strong>${esc(b.name)} KAI</strong><span>Answers right away · requests go to the team</span></div></div>
+        <div><strong>${esc(agentName(b))}</strong><span>${ghlChat ? "Chats in the chat window" : "Answers right away"} · requests go to the team</span></div></div>
+      ${voice}
       <div class="kai-chat-log" id="chatLog" aria-live="polite"></div>
       <div class="kai-actions">
-        <button class="btn btn-primary" type="button" data-action="quote">Request a Quote</button>
+        ${ghlChat ? `<button class="btn btn-primary" type="button" data-ghl-chat>Open Chat</button>` : ""}
+        <button class="btn ${ghlChat ? "btn-outline" : "btn-primary"}" type="button" data-action="quote">Request a Quote</button>
         <button class="btn btn-outline" type="button" data-action="appointment">Schedule an Appointment</button>
-        ${b.phone ? `<a class="btn btn-outline" href="${telHref(b.phone)}">Call Business · ${esc(b.phone)}</a>` : ""}
+        ${callable(b) ? `<a class="btn btn-outline" href="${telHref(b.phone)}">Call Business · ${esc(b.phone)}</a>` : ""}
       </div>
-      <form class="kai-input" id="chatForm" autocomplete="off">
-        <label class="sr-only" for="chatInput">Message ${esc(b.name)} KAI</label>
+      ${ghlChat ? "" : `<form class="kai-input" id="chatForm" autocomplete="off">
+        <label class="sr-only" for="chatInput">Message ${esc(agentName(b))}</label>
         <input id="chatInput" maxlength="500" placeholder="Ask about services, prices, hours…">
         <button class="icon-btn send" type="submit" aria-label="Send">${ICONS.send}</button>
-      </form>
+      </form>`}
     </div>`;
   }
 
@@ -238,9 +255,46 @@
     });
   }
 
+  // ---------- GHL voice + chat ----------
+  const voiceHint = (text, warn) => {
+    const el = $("voiceHint");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("err", Boolean(warn));
+  };
+
+  async function talk() {
+    if (!voiceId()) return;
+    $("chat").scrollIntoView({ block: "start", behavior: "smooth" });
+    if (ghl.inCall()) return voiceHint(`You're talking to ${agentName(biz)}. Speak normally.`);
+    voiceHint(`Connecting to ${agentName(biz)}…`);
+    ghl.load(voiceId());
+    const ok = await ghl.startCall(20000);
+    if (ghl.current !== voiceId()) return; // switched to the chat meanwhile
+    voiceHint(ok
+      ? `You're talking to ${agentName(biz)}. Speak normally. End the call in the window at the bottom right.`
+      : "If the call didn't start, press the call button in the window at the bottom right.", !ok);
+  }
+
+  async function openGhlChat() {
+    if (!ghlChatId()) return;
+    if (ghl.current !== ghlChatId()) {
+      ghl.endCall();
+      ghl.load(ghlChatId());
+      voiceHint("Voice call with the business's AI assistant. Allow the microphone when asked.");
+    }
+    const ok = await ghl.openWhenReady();
+    if (!ok) voiceHint("The chat is loading. Use the chat bubble at the bottom right if it doesn't open.", true);
+  }
+
   function bindPage() {
     const b = biz;
     if (b.member) {
+      document.querySelectorAll("[data-voice]").forEach((el) => el.addEventListener("click", talk));
+      document.querySelectorAll("[data-ghl-chat]").forEach((el) => el.addEventListener("click", openGhlChat));
+      if (ghlChatId()) $("talkBtn")?.addEventListener("click", openGhlChat);
+    }
+    if (b.member && !ghlChatId()) {
       $("chatForm").addEventListener("submit", (e) => {
         e.preventDefault();
         const v = $("chatInput").value;
@@ -258,7 +312,13 @@
         }
       });
       $("talkBtn")?.addEventListener("click", () => setTimeout(() => $("chatInput").focus({ preventScroll: true }), 300));
-    } else {
+    }
+    if (b.member && ghlChatId()) {
+      $("chat").addEventListener("click", (e) => {
+        const a = e.target.closest("[data-action]");
+        if (a) startForm(a.dataset.action);
+      });
+    } else if (!b.member) {
       $("claimForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const msg = $("claimMsg");
@@ -302,7 +362,14 @@
       if (biz.member) {
         try { chat = JSON.parse(sessionStorage.getItem(chatKey()) || "null") || null; } catch { chat = null; }
         if (!chat?.turns?.length) chat = { turns: [{ role: "assistant", text: data.kai.reply }], quick: data.kai.quick_replies };
+        if (ghlChatId()) {
+          // GHL Conversation AI answers questions; this panel only keeps the request forms.
+          chat = { turns: [{ role: "assistant", text: `Hi! Press Open Chat to message ${agentName(biz)}, ${biz.name}'s assistant. You can also send a quote or appointment request right here.` }, ...chat.turns.filter((t) => t.kind === "done")], quick: [] };
+        }
         bindPage();
+        // Preload a GHL widget so it opens quickly: the chat if there is one, else the voice agent.
+        if (ghlChatId()) ghl.load(ghlChatId());
+        else if (voiceId()) ghl.load(voiceId());
         const action = params.get("action");
         if (action === "quote" || action === "appointment") openForm = action;
         renderChat();

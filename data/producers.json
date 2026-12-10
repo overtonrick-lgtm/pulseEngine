@@ -235,7 +235,8 @@
         "q": "How long until install?",
         "a": "Windows are custom made, typically 4 to 6 weeks after you order."
       }
-    ]
+    ],
+    "ghl_key": "windows"
   },
   {
     "phone": "",
@@ -311,6 +312,7 @@
         "q": "Do you need vaccination records?",
         "a": "Yes, rabies vaccination is required."
       }
-    ]
+    ],
+    "ghl_key": "grooming"
   }
 ]

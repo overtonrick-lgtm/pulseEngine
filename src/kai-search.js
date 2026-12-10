@@ -1,7 +1,7 @@
 // Search used by the website's conversational KAI: wraps searchBusinesses()
 // with the follow-up refinements a person asks for (sort, open now, KAI Pulse
 // businesses only, more results) and turns results into display cards.
-import { producers } from "./config.js";
+import { producers, ghlWidgetsFor } from "./config.js";
 import { searchBusinesses } from "./tools.js";
 import { demoServices, demoBusinesses } from "./demo-places.js";
 
@@ -101,6 +101,7 @@ export function getBusiness(id) {
       faqs: producer.faqs || [],
       service_area: producer.service_area,
       agent_name: producer.agent_name,
+      ghl: ghlWidgetsFor(producer),
       demo: true,
     };
   }

@@ -145,5 +145,23 @@ res = await post("/api/business/demo-plumber-001/request", lead);
 assert.equal(res.status, 404, "non-members can't take requests");
 console.log("✓ quote and appointment requests (dry run)");
 
+// ---------- GHL widgets per business ----------
+{
+  const { ghlWidgetsFor, producers } = await import("../src/config.js");
+  const plumbing = producers.find((p) => p.id === "kai-demo-plumbing");
+  const windows = producers.find((p) => p.id === "kai-demo-windows");
+  process.env.WIDGET_ID_PLUMBER = "voice-plumber";
+  process.env.CHAT_WIDGET_ID = "chat-subaccount";
+  process.env.CHAT_WIDGET_ID_WINDOWS = "chat-windows";
+  assert.deepEqual(ghlWidgetsFor(plumbing), { voice: "voice-plumber", chat: "chat-subaccount" });
+  assert.deepEqual(ghlWidgetsFor(windows), { voice: "", chat: "chat-windows" });
+  assert.equal(getBusiness("kai-demo-plumbing").ghl.voice, "voice-plumber");
+  delete process.env.CHAT_WIDGET_ID;
+  delete process.env.CHAT_WIDGET_ID_WINDOWS;
+  delete process.env.WIDGET_ID_PLUMBER;
+  assert.deepEqual(ghlWidgetsFor(plumbing), { voice: "", chat: "" });
+  console.log("✓ GHL voice and chat widgets per business");
+}
+
 console.log("\nV1 tests passed");
 process.exit(0);

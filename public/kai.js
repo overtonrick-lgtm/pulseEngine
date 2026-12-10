@@ -41,6 +41,9 @@
   }
 
   const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
+  // 555-0100..0199 numbers are fictional (demo listings): never offer to call them.
+  const isDemoPhone = (p) => /555\D*01\d\d\s*$/.test(String(p || ""));
+  const callable = (b) => Boolean(b.phone) && !isDemoPhone(b.phone);
   const mapsHref = (b) => b.maps_url || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${b.name} ${b.address || b.city || ""}`);
 
   function cardHTML(b, opts = {}) {
@@ -58,8 +61,8 @@
     const actions = b.member
       ? `<a class="btn btn-primary btn-sm" href="${profile}#chat">Talk to KAI</a>
          <a class="btn btn-outline btn-sm" href="${profile}?action=quote#chat">Request a Quote</a>
-         ${b.phone ? `<a class="btn btn-ghost btn-sm" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}`
-      : `${b.phone ? `<a class="btn btn-outline btn-sm" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
+         ${callable(b) ? `<a class="btn btn-ghost btn-sm" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}`
+      : `${callable(b) ? `<a class="btn btn-outline btn-sm" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
          ${b.website ? `<a class="btn btn-outline btn-sm" href="${esc(b.website)}" target="_blank" rel="noopener">Visit Website</a>` : ""}
          <a class="btn btn-outline btn-sm" href="${esc(mapsHref(b))}" target="_blank" rel="noopener">Get Directions</a>
          <a class="btn btn-ghost btn-sm" href="${profile}#claim">Claim This Business</a>`;
@@ -173,6 +176,80 @@
     window.speechSynthesis.speak(u);
   }
 
+
+  // ---------- GHL widgets (Voice AI and Conversation AI) ----------
+  // Both are GHL <chat-widget> elements from the same loader, and only one
+  // can be on the page at a time, so we swap them in place (no reload).
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ghl = {
+    current: null,
+    loads: 0,
+    load(widgetId) {
+      if (!widgetId || ghl.current === widgetId) return;
+      const cfg = window.KAI_CONFIG || {};
+      document.querySelectorAll("chat-widget").forEach((w) => w.remove());
+      document.querySelectorAll("script[data-widget-id]").forEach((x) => x.remove());
+      const s = document.createElement("script");
+      const url = cfg.loaderUrl || "https://widgets.leadconnectorhq.com/loader.js";
+      s.src = ghl.loads++ ? `${url}?t=${Date.now()}` : url;
+      s.async = true;
+      s.dataset.resourcesUrl = cfg.resourcesUrl || "https://widgets.leadconnectorhq.com/chat-widget/loader.js";
+      s.dataset.widgetId = widgetId;
+      document.body.appendChild(s);
+      ghl.current = widgetId;
+    },
+    open() {
+      const api = window.leadConnector?.chatWidget;
+      if (api?.openWidget && document.querySelector("chat-widget")) { api.openWidget(); return true; }
+      return false;
+    },
+    button(re) {
+      let hit = null;
+      const walk = (root) => root.querySelectorAll("*").forEach((e) => {
+        if (hit) return;
+        if (e.shadowRoot) walk(e.shadowRoot);
+        if (e.tagName === "BUTTON" || e.getAttribute("role") === "button") {
+          const label = [e.getAttribute("aria-label"), e.innerText].filter(Boolean).join(" ").trim();
+          if (re.test(label) && e.offsetParent !== null) hit = e;
+        }
+      });
+      const w = document.querySelector("chat-widget");
+      if (w?.shadowRoot) walk(w.shadowRoot);
+      return hit;
+    },
+    inCall: () => Boolean(ghl.button(/end call/i)),
+    endCall() { ghl.button(/end call/i)?.click(); },
+    // Open the chat widget once it has loaded. Returns true when open.
+    async openWhenReady(timeoutMs = 12000) {
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        if (ghl.open()) return true;
+        await sleep(400);
+      }
+      return false;
+    },
+    // Open the voice widget and press its call button. Returns true once a call starts.
+    // Stops early (false) if another widget is swapped in meanwhile.
+    async startCall(timeoutMs = 15000) {
+      const until = Date.now() + timeoutMs;
+      const id = ghl.current;
+      while (Date.now() < until && ghl.current === id) {
+        if (ghl.inCall()) return true;
+        if (ghl.open()) {
+          await sleep(600);
+          const btn = ghl.button(/call us here|start (a )?call|call now|talk/i);
+          if (btn && !/end/i.test(btn.innerText || "")) {
+            btn.click();
+            await sleep(1500);
+            if (ghl.inCall()) return true;
+          }
+        }
+        await sleep(500);
+      }
+      return false;
+    },
+  };
+
   function demoBanner() {
     const cfg = window.KAI_CONFIG || {};
     if (cfg.searchSource !== "demo") return;
@@ -183,5 +260,5 @@
     }
   }
 
-  window.KAI = { esc, PULSE_SVG, ICONS, tile, stars, ratingLine, telHref, mapsHref, cardHTML, post, recent, voiceInput, speak, demoBanner };
+  window.KAI = { esc, PULSE_SVG, ICONS, tile, stars, ratingLine, telHref, isDemoPhone, callable, ghl, mapsHref, cardHTML, post, recent, voiceInput, speak, demoBanner };
 })();

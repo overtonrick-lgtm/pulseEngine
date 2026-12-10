@@ -73,6 +73,22 @@ export const config = {
   },
 };
 
+/**
+ * GHL widgets for a KAI Pulse member's profile page.
+ * key = producer.ghl_key || producer.widget (e.g. "plumber").
+ *  voice: Voice AI widget, WIDGET_ID_<KEY>
+ *  chat:  Conversation AI chat widget, CHAT_WIDGET_ID_<KEY>, else the
+ *         sub-account wide CHAT_WIDGET_ID
+ */
+export function ghlWidgetsFor(producer) {
+  const key = String(producer?.ghl_key || producer?.widget || "").toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  const env = (name) => (process.env[name] || "").trim();
+  return {
+    voice: key ? env(`WIDGET_ID_${key}`) : "",
+    chat: (key && env(`CHAT_WIDGET_ID_${key}`)) || env("CHAT_WIDGET_ID"),
+  };
+}
+
 export const producers = JSON.parse(
   readFileSync(path.join(root, "data", "producers.json"), "utf8"),
 );

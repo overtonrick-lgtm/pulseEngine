@@ -288,3 +288,10 @@ details.faq p { margin: 8px 0 0; color: var(--ink); }
 .req-form .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 640px) { .req-form .row { grid-template-columns: minmax(0, 1fr); } }
 .profile-grid > div:last-child { align-self: stretch; }
+
+/* GHL voice agent on business pages */
+.kai-voice { padding: 14px 16px 12px; border-bottom: 1px solid var(--line, #e3e8f2); background: #fff; display: grid; gap: 6px; }
+.kai-voice .btn { width: 100%; }
+.kai-voice .fine { margin: 0; }
+.kai-voice .fine.err { color: #b42318; }
+.btn svg { width: 18px; height: 18px; vertical-align: -3px; flex: none; }
