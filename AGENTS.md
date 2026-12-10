@@ -1,5 +1,7 @@
 # GHL setup: 3 Voice AI agents in one sub-account
 
+> **V1 website.** The main site (`/`) is now the Ask KAI conversational search with business profiles and a Business KAI chat on each KAI Pulse business page. The consumer always chooses the business; nothing switches automatically there. The voice agents below are the earlier voice test, still available at `/voice`.
+
 All three agents run as **web voice** through the Voice AI Chat Widget, with no phone numbers.
 
 | Agent | Role | MCP tools it uses | Transfers to |
@@ -175,6 +177,7 @@ The website loads the KAI Pulse widget. After a handoff it switches to the partn
 | Trigger | Action |
 | --- | --- |
 | Contact tag added `kai-handoff` | Internal notification (email or app) to the business owner: new KAI Pulse inquiry, with the contact's latest note |
+| Contact tag added `kai-quote-request` or `kai-appointment-request` | Website Business KAI request. The opportunity is already at Quote Requested or Appointment Requested; notify the business owner with the latest note (it includes the chat transcript) |
 | Contact tag added `human-handoff` | Internal notification to staff: call the person back |
 | Contact tag added `consumer-request` | Notify KAI Pulse admin: website request to route |
 | Contact tag added `business-listing` or `claim-request` | Notify KAI Pulse admin: manual review |
