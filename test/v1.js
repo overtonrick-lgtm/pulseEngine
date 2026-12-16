@@ -11,17 +11,25 @@ process.env.MCP_API_KEY = "";
 
 const { kaiChat } = await import("../src/kai-engine.js");
 const { getBusiness } = await import("../src/kai-search.js");
-const { findLocation, demoServiceKey } = await import("../src/demo-places.js");
+const { demoServiceKey } = await import("../src/demo-places.js");
+const { parseLocation } = await import("../src/location.js");
 
 // ---------- understanding ----------
 assert.equal(demoServiceKey("Get a quote for new windows"), "windows");
 assert.equal(demoServiceKey("Book a dog groomer"), "pet_grooming");
 assert.equal(demoServiceKey("my roof is leaking"), "roofing");
-assert.equal(findLocation("plumber near me"), null);
-assert.equal(findLocation("roofer in Carmel").city, "Carmel");
-assert.equal(findLocation("46033").city, "Carmel");
-assert.equal(findLocation("windows in Anderson").city, "Anderson");
-assert.equal(findLocation("groomer in Chicago").outside, "Chicago");
+assert.deepEqual(parseLocation("plumber near me"), { near_me: true });
+assert.equal(parseLocation("roofer in Carmel").query, "Carmel");
+assert.equal(parseLocation("46033").query, "46033");
+assert.equal(parseLocation("windows in Anderson").query, "Anderson");
+assert.equal(parseLocation("groomer in Chicago").query, "Chicago");
+assert.equal(parseLocation("I need a dentist in Austin, TX please").query, "Austin, TX");
+assert.equal(parseLocation("electrician in austin texas").query, "Austin, TX");
+assert.equal(parseLocation("plumber in Brooklyn, New York").query, "Brooklyn, NY");
+assert.equal(parseLocation("there's a leak in my kitchen"), null);
+assert.equal(parseLocation("best tacos in san diego for lunch").query, "San Diego");
+assert.equal(parseLocation("roofer near me in Denver").query, "Denver");
+assert.equal(parseLocation("hvac 90210").query, "90210");
 console.log("✓ service and location understanding");
 
 // ---------- a conversation ----------
@@ -71,7 +79,7 @@ assert.match(r.reply, /call them directly/i);
 
 r = await say("dog groomer in Chicago");
 assert.equal(r.search, null);
-assert.match(r.reply, /outside/i);
+assert.match(r.reply, /Central Indiana/i, "demo listings only cover Central Indiana");
 console.log("✓ follow-ups: more, members only, city change, clear, highest rated, new service, outside area");
 
 for (const [q, id] of [["Get a quote for new windows in Carmel", "kai-demo-windows"], ["Book a dog groomer in Indianapolis", "kai-demo-grooming"]]) {
@@ -81,12 +89,12 @@ for (const [q, id] of [["Get a quote for new windows in Carmel", "kai-demo-windo
 console.log("✓ default shortcuts find the windows and grooming members");
 
 // ---------- profiles ----------
-const plumbing = getBusiness("kai-demo-plumbing");
+const plumbing = await getBusiness("kai-demo-plumbing");
 assert.equal(plumbing.member, true);
 assert.ok(plumbing.services.length && plumbing.prices.length && plumbing.faqs.length);
-const other = getBusiness("demo-plumber-001");
+const other = await getBusiness("demo-plumber-001");
 assert.equal(other.member, false);
-assert.equal(getBusiness("nope"), null);
+assert.equal(await getBusiness("nope"), null);
 console.log("✓ business profiles");
 
 // ---------- HTTP ----------
@@ -155,7 +163,7 @@ console.log("✓ quote and appointment requests (dry run)");
   process.env.CHAT_WIDGET_ID_WINDOWS = "chat-windows";
   assert.deepEqual(ghlWidgetsFor(plumbing), { voice: "voice-plumber", chat: "chat-subaccount" });
   assert.deepEqual(ghlWidgetsFor(windows), { voice: "", chat: "chat-windows" });
-  assert.equal(getBusiness("kai-demo-plumbing").ghl.voice, "voice-plumber");
+  assert.equal((await getBusiness("kai-demo-plumbing")).ghl.voice, "voice-plumber");
   delete process.env.CHAT_WIDGET_ID;
   delete process.env.CHAT_WIDGET_ID_WINDOWS;
   delete process.env.WIDGET_ID_PLUMBER;

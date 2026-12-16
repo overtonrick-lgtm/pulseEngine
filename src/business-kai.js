@@ -1,8 +1,8 @@
 // Business KAI: the chat on a KAI Pulse business's profile page. It answers
 // from the business's own profile (services, hours, area, published price
 // ranges, FAQs) and steers to the three actions: Request a Quote, Schedule an
-// Appointment, Call Business. With ANTHROPIC_API_KEY set, Claude writes the
-// answer from the same profile; otherwise built-in rules do.
+// Appointment, Call Business. With GEMINI_API_KEY (or ANTHROPIC_API_KEY) set,
+// the AI writes the answer from the same profile; otherwise built-in rules do.
 import { config } from "./config.js";
 
 const QUICK = ["What services do you offer?", "What are your hours?", "How much does it cost?", "Do you serve my area?"];
@@ -100,9 +100,7 @@ function rulesAnswer(b, message) {
   };
 }
 
-async function claudeAnswer(b, message, history) {
-  const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic({ apiKey: config.anthropic.apiKey, timeout: 30_000, maxRetries: 1 });
+function businessSystem(b) {
   const profile = {
     name: b.name, category: b.category, about: b.about, services: b.services, hours: b.hours,
     emergency_24_7: b.emergency, service_area: b.service_area, phone: b.phone,
@@ -119,6 +117,10 @@ Rules
 - You cannot book or confirm appointments. Requests go to the team, who confirm directly.
 - For active flooding say to shut off the main water valve; for a gas smell, leave the house and call 911 or the gas company.
 - Reply in one to three short sentences.`;
+  return system;
+}
+
+function textHistory(history, message) {
   const msgs = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-10)) {
     const role = h?.role === "assistant" ? "assistant" : "user";
@@ -129,6 +131,22 @@ Rules
   }
   if (msgs.length && msgs.at(-1).role === "user") msgs.pop();
   msgs.push({ role: "user", content: String(message).slice(0, 1000) });
+  return msgs;
+}
+
+async function geminiAnswer(b, message, history) {
+  const { generate } = await import("./gemini.js");
+  const contents = textHistory(history, message).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+  const out = await generate({ system: businessSystem(b), contents, temperature: 0.3, maxTokens: 1024 });
+  if (!out.text) throw new Error(`Empty reply (${out.finish})`);
+  return { reply: out.text, action: intentAction(message) };
+}
+
+async function claudeAnswer(b, message, history) {
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const client = new Anthropic({ apiKey: config.anthropic.apiKey, timeout: 30_000, maxRetries: 1 });
+  const system = businessSystem(b);
+  const msgs = textHistory(history, message);
 
   const response = await client.beta.messages.create({
     model: config.anthropic.model,
@@ -146,6 +164,13 @@ Rules
 }
 
 export async function businessChat(b, { message, history }) {
+  if (config.gemini.apiKey) {
+    try {
+      return { ...(await geminiAnswer(b, message, history)), quick_replies: QUICK, engine: "gemini" };
+    } catch (err) {
+      console.error("[business-kai] Gemini unavailable, falling back:", err.message);
+    }
+  }
   if (config.anthropic.apiKey) {
     try {
       return { ...(await claudeAnswer(b, message, history)), quick_replies: QUICK, engine: "claude" };

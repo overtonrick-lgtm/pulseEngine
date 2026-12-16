@@ -51,7 +51,7 @@ const client = new Client({ name: "smoke", version: "1.0.0" });
 await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp?key=secret`)));
 
 const { tools } = await client.listTools();
-assert.deepEqual(tools.map((t) => t.name).sort(), ["get_handoff_context", "handoff_to_business", "request_human_followup", "search_businesses"]);
+assert.deepEqual(tools.map((t) => t.name).sort(), ["get_business_profile", "get_handoff_context", "handoff_to_business", "request_human_followup", "search_businesses", "submit_business_request"]);
 console.log("✓ tools listed:", tools.map((t) => t.name).join(", "));
 
 // 1. Search: plumber in Carmel -> partner available, ranking by Bayesian score, closed filtered
@@ -61,7 +61,17 @@ assert.equal(data.service, "plumber");
 assert.equal(data.kai_partners_available[0].producer_id, "kai-demo-plumbing");
 assert.equal(data.options[0].name, "Big Name Plumbing", "4.8/420 should outrank 5.0/3");
 assert.ok(!data.options.some((o) => o.name === "Closed Pipes"), "closed businesses filtered");
-assert.ok(calls.find((c) => c.kind === "places").body.locationRestriction.rectangle, "area restriction sent");
+const placesBody = calls.find((c) => c.kind === "places").body;
+assert.equal(placesBody.regionCode, "US", "US-wide search");
+assert.equal(placesBody.textQuery, "plumber in Carmel, IN");
+assert.ok(!placesBody.locationRestriction, "no area restriction");
+assert.ok(data.options.some((o) => o.producer_id === "kai-demo-plumbing"), "KAI member listed among the results");
+
+// 1b. Anywhere in the US, any kind of business
+r = await client.callTool({ name: "search_businesses", arguments: { service: "dentist", location: "Austin, TX" } });
+assert.equal(calls.filter((c) => c.kind === "places").at(-1).body.textQuery, "dentist in Austin, TX");
+assert.equal(r.structuredContent.kai_partners_available.length, 0);
+assert.equal(r.structuredContent.coverage_area, "the United States");
 console.log("✓ search plumber/Carmel: partner offered, ranking ok, closed filtered");
 
 // 2. Search: roofing in Greenwood -> no roofing partner there
@@ -122,6 +132,27 @@ console.log("✓ partner gets the latest handoff without a reference");
 r = await client.callTool({ name: "request_human_followup", arguments: { name: "Jane", phone: "3175550199", reason: "wants a person" } });
 assert.equal(r.structuredContent.ok, true);
 console.log("✓ human follow-up recorded");
+
+// 7b. Business agents (voice + chat): profile and quote/appointment requests
+r = await client.callTool({ name: "get_business_profile", arguments: { producer_id: "kai-demo-roofing" } });
+assert.equal(r.structuredContent.found, true);
+assert.equal(r.structuredContent.agent_name, "Roofing KAI");
+assert.ok(r.structuredContent.published_price_ranges.length > 0);
+r = await client.callTool({ name: "get_business_profile", arguments: { business_name: "Plumber KAI" } });
+assert.equal(r.structuredContent.producer_id, "kai-demo-plumbing");
+r = await client.callTool({ name: "get_business_profile", arguments: { producer_id: "nope" } });
+assert.equal(r.structuredContent.found, false);
+assert.ok(r.structuredContent.businesses.length >= 2);
+r = await client.callTool({ name: "submit_business_request", arguments: { producer_id: "kai-demo-roofing", type: "quote", consent: false, name: "Al" , phone: "3175550111" } });
+assert.equal(r.isError, true, "consent required");
+r = await client.callTool({
+  name: "submit_business_request",
+  arguments: { producer_id: "kai-demo-roofing", type: "appointment", consent: true, name: "Al Roof", phone: "3175550111", details: "Hail inspection", preferred_time: "Friday morning", channel: "voice" },
+});
+assert.equal(r.structuredContent.ok, true);
+assert.match(r.structuredContent.reference, /^KP-/);
+assert.match(r.structuredContent.say, /isn't confirmed/);
+console.log("✓ business agent tools: profile and request");
 
 // 8. Automatic website switch: page registers, handoff happens, page gets the switch
 let sres = await realFetch(`${base}/api/session`, { method: "POST" });

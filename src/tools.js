@@ -1,7 +1,7 @@
 // Business logic shared by the MCP tools and the website API.
 import { config, producers } from "./config.js";
 import { searchPlaces, score } from "./places.js";
-import { searchDemo } from "./demo-places.js";
+import { searchDemo, demoServiceKey, demoServices } from "./demo-places.js";
 import * as ghl from "./ghl.js";
 import * as store from "./store.js";
 import { assignSwitch } from "./switch.js";
@@ -13,11 +13,41 @@ const SERVICE_ALIASES = {
   roofing: ["roof", "roofer", "roofers", "roofing", "roofing contractor"],
 };
 
-// What we send to Google for each known service.
+// What we send to Google for each known service key. Anything else is sent
+// as the person said it ("dentist", "tax preparer"), so every kind of
+// business can be searched.
 const GOOGLE_TERMS = {
   plumber: "plumber",
   roofing: "roofing contractor",
+  electrician: "electrician",
+  hvac: "HVAC heating and air conditioning contractor",
+  landscaping: "landscaping service",
+  pest_control: "pest control service",
+  cleaning: "house cleaning service",
+  handyman: "handyman",
+  painting: "house painter",
+  garage_door: "garage door repair",
+  appliance_repair: "appliance repair",
+  tree_service: "tree service",
+  gutters: "gutter cleaning and repair",
+  flooring: "flooring contractor",
+  pressure_washing: "pressure washing service",
+  locksmith: "locksmith",
+  water_damage: "water damage restoration",
+  windows: "window replacement company",
+  pet_grooming: "pet groomer",
 };
+
+export function googleTerm(service = "") {
+  const key = demoServiceKey(service);
+  if (key && GOOGLE_TERMS[key]) return GOOGLE_TERMS[key];
+  return String(service).trim().slice(0, 80);
+}
+
+/** Where search works: the whole US with Google, Central Indiana with the demo listings. */
+export function coverageName() {
+  return usingDemoData() ? config.google.demoAreaName : config.google.coverageName;
+}
 
 export function canonicalService(service = "", need = "") {
   const text = `${service} ${need}`.toLowerCase();
@@ -31,7 +61,8 @@ export function canonicalService(service = "", need = "") {
 }
 
 function inServiceArea(producer, location) {
-  const loc = (location || config.google.defaultCity).toLowerCase();
+  const loc = String(location || "").toLowerCase();
+  if (!loc) return false;
   const zip = loc.match(/\b(\d{5})\b/)?.[1];
   if (zip && producer.zip_prefixes?.some((pre) => zip.startsWith(pre))) return true;
   return producer.service_area.some((city) => loc.includes(city.toLowerCase()));
@@ -66,7 +97,8 @@ function partnerListing(p) {
     place_id: `partner-${p.id}`,
     name: p.name,
     category: p.category || p.service,
-    address: `${p.service_area[0]}, IN`,
+    address: `${p.city || p.service_area[0]}, IN`,
+    city: `${p.city || p.service_area[0]}, IN`,
     phone: p.demo_phone || p.phone || null,
     website: p.website || null,
     maps_url: null,
@@ -81,29 +113,42 @@ function partnerListing(p) {
   };
 }
 
-export async function searchBusinesses({ service, location, need = "", limit = 5 }) {
+/**
+ * Search businesses. location: city, "City, ST" or ZIP anywhere in the US;
+ * lat/lng: the person's position for "near me" (website only).
+ */
+export async function searchBusinesses({ service, location, need = "", limit = 5, lat = null, lng = null }) {
   const demo = usingDemoData();
   let canon = canonicalService(service, need);
-  const where = location?.trim() || config.google.defaultCity;
-  const available = matchingProducers(service, where, need).map(publicProducer);
+  const near = Number.isFinite(lat) && Number.isFinite(lng);
+  // Demo listings only exist for one area, so "near me" searches its main city there.
+  const where = String(location || "").trim() || config.google.defaultCity || (near && demo ? "Indianapolis" : "");
+  const available = where ? matchingProducers(service, where, need).map(publicProducer) : [];
 
   let options = [];
   let searchError = null;
   let outsideArea = false;
+  let needLocation = false;
   try {
     let results;
-    if (demo) {
+    if (!where && !near) {
+      needLocation = true;
+      results = [];
+    } else if (demo) {
       const out = searchDemo(service, where, { need, limit: Math.max(limit, 1), score });
       results = out.results;
       outsideArea = out.outside_area;
       if (!SERVICE_ALIASES[canon] && out.service_key) canon = out.service_key;
-      // Partners appear in the list like any other business, ranked by the same score.
-      const partners = producers.filter((p) => available.some((a) => a.producer_id === p.id)).map(partnerListing);
-      results = [...partners, ...results].sort((a, b) => score(b) - score(a)).slice(0, Math.max(limit, 1));
     } else {
-      const term = GOOGLE_TERMS[canon] || service;
-      ({ results } = await searchPlaces(term, where, { limit: Math.max(limit, 1) }));
+      ({ results } = await searchPlaces(googleTerm(service || need), { location: where, lat, lng, limit: 20 }));
+      const key = demoServiceKey(service, need);
+      if (key) canon = key;
     }
+    // KAI Pulse members serving this area are listed like any other business,
+    // ranked by the same score (they are never pinned to the top).
+    const partners = producers.filter((p) => available.some((a) => a.producer_id === p.id)).map(partnerListing);
+    results = [...partners, ...results].sort((a, b) => score(b) - score(a)).slice(0, Math.max(limit, 1));
+
     const producerPlaceIds = new Map(
       producers.filter((p) => p.google_place_id).map((p) => [p.google_place_id, p]),
     );
@@ -119,6 +164,7 @@ export async function searchBusinesses({ service, location, need = "", limit = 5
     });
   } catch (err) {
     searchError = err.message;
+    console.error("[search]", err.message);
   }
 
   const recommended = options
@@ -127,7 +173,9 @@ export async function searchBusinesses({ service, location, need = "", limit = 5
     .map((o) => o.name);
 
   let guidance;
-  if (available.length) {
+  if (needLocation) {
+    guidance = "Ask the caller which city, town or ZIP code to search near, then call this tool again.";
+  } else if (available.length) {
     guidance =
       `A KAI Pulse partner covers this request: ${available.map((a) => a.name).join(", ")}. ` +
       `Offer the caller two choices: connect now with ${available[0].agent_name}, or hear all the options. ` +
@@ -137,7 +185,7 @@ export async function searchBusinesses({ service, location, need = "", limit = 5
       "No KAI Pulse partner covers this request. Share the top options with name, rating, review count and phone. " +
       "Explain why you suggest the first one (rating, number of reviews). Never call a business 'the best' and never quote prices.";
   } else if (outsideArea) {
-    guidance = `That location is outside ${config.google.areaName}. Say this version only covers ${config.google.areaName} and ask for a city or ZIP there.`;
+    guidance = `This test server has demo listings for ${config.google.demoAreaName} only (live search is not switched on). Say so and ask for a city or ZIP there.`;
   } else {
     guidance =
       "No results were found. Apologise, suggest widening the area or trying a nearby city, or offer a callback from the KAI Pulse team.";
@@ -151,8 +199,8 @@ export async function searchBusinesses({ service, location, need = "", limit = 5
 
   return {
     service: canon,
-    location: where,
-    coverage_area: config.google.areaName,
+    location: where || (near ? "near you" : ""),
+    coverage_area: coverageName(),
     kai_partners_available: available,
     options,
     recommended,
@@ -419,4 +467,93 @@ async function saveForm({ name, phone, email, tags, note }) {
   const contact = await ghl.upsertContact({ name, phone, email, tags });
   await ghl.addNote(contact.id, note);
   return { ok: true };
+}
+
+// ---------- business agents (Voice AI and Conversation AI via MCP) ----------
+
+/** Find a KAI Pulse member by id, or by (part of) its name or agent name. */
+export function findProducer({ producer_id, business_name } = {}) {
+  if (producer_id) {
+    const p = producers.find((x) => x.id === String(producer_id).trim());
+    if (p) return p;
+  }
+  const q = String(business_name || producer_id || "").toLowerCase().trim();
+  if (!q) return null;
+  return (
+    producers.find((p) => p.name.toLowerCase() === q || p.agent_name.toLowerCase() === q) ||
+    producers.find((p) => p.name.toLowerCase().includes(q) || q.includes(p.name.toLowerCase()) || p.agent_name.toLowerCase().includes(q)) ||
+    null
+  );
+}
+
+/** Everything a business's AI agent may say about the business. */
+export function getBusinessProfile(args = {}) {
+  const p = findProducer(args);
+  if (!p) {
+    return {
+      found: false,
+      error: "No KAI Pulse business matches. Use one of the producer_id values listed.",
+      businesses: producers.map((x) => ({ producer_id: x.id, name: x.name, agent_name: x.agent_name, category: x.category || x.service })),
+    };
+  }
+  return {
+    found: true,
+    producer_id: p.id,
+    name: p.name,
+    agent_name: p.agent_name,
+    category: p.category || p.service,
+    tagline: p.tagline || "",
+    about: p.about || p.description,
+    services: p.services || [],
+    published_price_ranges: p.prices || [],
+    faqs: p.faqs || [],
+    hours: p.demo_hours || null,
+    emergency_24_7: Boolean(p.emergency),
+    years_in_business: p.years_in_business ?? null,
+    city: p.city || p.service_area[0],
+    service_area: p.service_area,
+    phone_for_customers: p.phone || null,
+    demo_business: !p.phone,
+    rules: [
+      "Answer only from this profile; if something isn't here, say the team will answer and offer to take a request.",
+      "Share prices only as the published 'typically' ranges, with the final price after an inspection or quote.",
+      "Never say an appointment is booked or confirmed: requests go to the team, who confirm directly.",
+      "To capture a request, collect name, phone or email, address or city, what they need (and a preferred day and time for appointments), ask for consent, then call submit_business_request.",
+      ...(p.phone ? [] : ["This is a demo business with no working phone line: don't give out a number, offer to take a request."]),
+    ],
+  };
+}
+
+/** Quote or appointment request captured by a business's voice or chat agent. */
+export async function submitAgentRequest(args = {}) {
+  const p = findProducer(args);
+  if (!p) return { ok: false, error: "Unknown business. Call get_business_profile first to get the producer_id." };
+  if (args.consent !== true) {
+    return { ok: false, error: `Consent missing. Ask: "Is it OK to send your details and request to ${p.name}?" and call again with consent=true.` };
+  }
+  const { submitBusinessRequest } = await import("./leads.js");
+  const channel = args.channel === "voice" ? "voice" : "chat";
+  const out = await submitBusinessRequest({
+    business_id: p.id,
+    type: args.type === "appointment" ? "appointment" : "quote",
+    name: String(args.name || "").trim(),
+    phone: args.phone || "",
+    email: args.email || "",
+    location: args.location || "",
+    details: args.details || "",
+    preferred_time: args.preferred_time || "",
+    consent: true,
+    summary: args.summary || "",
+    source: channel === "voice" ? `${p.agent_name} voice agent` : `${p.agent_name} chat agent (GHL Conversation AI)`,
+  });
+  if (!out.ok) return { ok: false, error: out.error };
+  return {
+    ok: true,
+    reference: out.reference,
+    dry_run: out.dry_run,
+    say:
+      args.type === "appointment"
+        ? `I've sent your appointment request to ${p.name}. Your reference is ${out.reference}. It isn't confirmed yet: the team will contact you to confirm a time.`
+        : `I've sent your quote request to ${p.name}. Your reference is ${out.reference}. The team will contact you with a price.`,
+  };
 }

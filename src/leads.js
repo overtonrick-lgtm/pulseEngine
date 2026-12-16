@@ -22,7 +22,8 @@ function noteFor(rec, transcript) {
     `Location: ${rec.location || "-"}`,
     `Details: ${rec.need || "-"}`,
     ...(rec.type === "appointment" ? [`Preferred day/time: ${rec.preferred_timing || "-"}`, "Status: requested, not confirmed"] : []),
-    "Source: Business KAI chat on the KAI Pulse website",
+    `Source: ${rec.source}`,
+    ...(rec.agent_summary ? [`Agent summary: ${rec.agent_summary}`] : []),
     `Consent to share: yes (${new Date(rec.created_at).toISOString()})`,
   ];
   if (transcript?.length) {
@@ -34,11 +35,15 @@ function noteFor(rec, transcript) {
 
 /**
  * input: { business_id, type: "quote"|"appointment", name, phone, email,
- *          location, details, preferred_time, consent, transcript }
+ *          location, details, preferred_time, consent, transcript,
+ *          source?, summary? }  (source/summary come from the voice and chat agents via MCP)
  */
 export async function submitBusinessRequest(input) {
   const producer = producers.find((p) => p.id === input.business_id);
   if (!producer) return { ok: false, status: 404, error: "This business isn't on KAI Pulse yet, so call it directly." };
+  if (!["quote", "appointment"].includes(input.type)) return { ok: false, status: 400, error: 'type must be "quote" or "appointment".' };
+  if (!input.name) return { ok: false, status: 400, error: "The customer's name is required." };
+  if (!input.phone && !input.email) return { ok: false, status: 400, error: "A phone number or email is required." };
   if (input.consent !== true) return { ok: false, status: 400, error: "Please agree to share your details with the business." };
 
   const rec = {
@@ -54,7 +59,9 @@ export async function submitBusinessRequest(input) {
     location: input.location || "",
     need: input.details || "",
     preferred_timing: input.preferred_time || "",
-    summary: `${input.type === "quote" ? "Quote" : "Appointment"} request from the website: ${input.details || "-"}`,
+    summary: `${input.type === "quote" ? "Quote" : "Appointment"} request: ${input.details || "-"}`,
+    source: input.source || "Business KAI chat on the KAI Pulse website",
+    agent_summary: input.summary || "",
     contact_key: store.contactKey(input),
     created_at: Date.now(),
     crm: { status: "skipped", detail: "GHL not configured (dry run)" },
@@ -67,7 +74,7 @@ export async function submitBusinessRequest(input) {
         phone: rec.phone,
         email: rec.email,
         tags: ["kai-pulse", "kai-lead", `kai-${rec.type}-request`, `producer:${producer.id}`, `service:${producer.service}`],
-        source: "KAI Pulse website",
+        source: input.source ? `KAI Pulse ${input.source}` : "KAI Pulse website",
       });
       await ghl.addNote(contact.id, noteFor(rec, input.transcript));
 

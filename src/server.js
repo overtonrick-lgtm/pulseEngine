@@ -3,12 +3,12 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { config, producers, paths } from "./config.js";
 import { handleMcpRequest } from "./mcp.js";
-import { placesUsage } from "./places.js";
+import { placesUsage, photoUri } from "./places.js";
 import { ghlConfigured } from "./ghl.js";
-import { searchBusinesses, submitConsumerRequest, submitBusinessListing, usingDemoData } from "./tools.js";
+import { searchBusinesses, submitConsumerRequest, submitBusinessListing, usingDemoData, coverageName } from "./tools.js";
 import { demoServices } from "./demo-places.js";
 import { startSession, poll as pollSession } from "./switch.js";
-import { kaiChat, usingClaude } from "./kai-engine.js";
+import { kaiChat, kaiEngineName } from "./kai-engine.js";
 import { getBusiness } from "./kai-search.js";
 import { businessChat, greeting } from "./business-kai.js";
 import { submitBusinessRequest } from "./leads.js";
@@ -24,8 +24,10 @@ app.get("/health", (_req, res) => {
     ok: true,
     google_key: Boolean(config.google.apiKey),
     search_source: usingDemoData() ? "demo" : "google",
-    kai_engine: usingClaude() ? "claude" : "rules",
+    kai_engine: kaiEngineName(),
+    coverage: coverageName(),
     ghl: ghlConfigured(),
+    mcp_tools: ["search_businesses", "handoff_to_business", "get_handoff_context", "get_business_profile", "submit_business_request", "request_human_followup"],
     places_usage: placesUsage(),
     producers: producers.map((p) => p.id),
   });
@@ -153,14 +155,28 @@ app.post("/api/kai/chat", chatLimiter, async (req, res) => {
   }
 });
 
-app.get("/api/business/:id", (req, res) => {
-  const b = getBusiness(req.params.id);
+const profileLimiter = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false });
+app.get("/api/business/:id", profileLimiter, async (req, res) => {
+  const b = await getBusiness(String(req.params.id).slice(0, 200));
   if (!b) return res.status(404).json({ error: "We couldn't find that business. Search again from the home page." });
   res.json({ business: b, kai: b.member ? greeting(b) : null });
 });
 
+// Google place photos, fetched server side so the API key never reaches the browser.
+const photoLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false });
+app.get("/api/photo", photoLimiter, async (req, res) => {
+  try {
+    const uri = await photoUri(String(req.query.ref || ""), Number(req.query.w) || 640);
+    if (!uri) return res.status(404).end();
+    res.set("Cache-Control", "public, max-age=3600").redirect(302, uri);
+  } catch (err) {
+    console.error("[photo]", err.message);
+    res.status(502).end();
+  }
+});
+
 app.post("/api/business/:id/chat", chatLimiter, async (req, res) => {
-  const b = getBusiness(req.params.id);
+  const b = await getBusiness(req.params.id);
   if (!b?.member) return res.status(404).json({ error: "This business doesn't have a KAI yet." });
   const parsed = z.object({ message: z.string().trim().min(1).max(500), history: historySchema }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Type a question." });
@@ -208,10 +224,10 @@ app.get("/config.js", (_req, res) => {
     },
     loaderUrl: config.widgets.loaderUrl,
     resourcesUrl: config.widgets.resourcesUrl,
-    areaName: config.google.areaName,
+    areaName: coverageName(),
     switchMode: config.switchMode,
     searchSource: usingDemoData() ? "demo" : "google",
-    kaiEngine: usingClaude() ? "claude" : "rules",
+    kaiEngine: kaiEngineName(),
     crm: ghlConfigured() ? "ghl" : "dry-run",
     services: demoServices,
     switchDelaySeconds: config.switchDelaySeconds,
@@ -236,6 +252,8 @@ app.listen(config.port, () => {
   console.log(`  website  /`);
   console.log(`  MCP      POST /mcp${config.mcpApiKey ? " (key required)" : ""}`);
   console.log(`  search   ${config.google.apiKey ? "Google Places" : "built-in demo listings (no GOOGLE_PLACES_API_KEY)"}`);
-  console.log(`  kai chat ${usingClaude() ? "Claude (" + config.anthropic.model + ")" : "built-in rules (no ANTHROPIC_API_KEY)"}`);
+  const engine = kaiEngineName();
+  console.log(`  kai chat ${engine === "gemini" ? `Gemini (${config.gemini.model})` : engine === "claude" ? `Claude (${config.anthropic.model})` : "built-in rules (no GEMINI_API_KEY)"}`);
+  console.log(`  coverage ${coverageName()}`);
   console.log(`  ghl      ${ghlConfigured() ? "configured" : "dry run (no GHL_PRIVATE_TOKEN / GHL_LOCATION_ID)"}`);
 });

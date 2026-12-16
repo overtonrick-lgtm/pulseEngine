@@ -40,11 +40,11 @@
       : `${callable(b) ? `<a class="btn btn-primary" href="${telHref(b.phone)}">Call ${esc(b.phone)}</a>` : ""}
          <a class="btn btn-outline" href="${esc(mapsHref(b))}" target="_blank" rel="noopener">Get Directions</a>`;
     return `<section class="profile-hero"><div class="wrap">
-      <div class="biz-img" style="--tile:${t.color}" aria-hidden="true">${t.emoji}</div>
+      <div class="biz-img${b.photo ? " has-photo" : ""}" style="--tile:${t.color}" aria-hidden="true">${b.photo ? `<img src="${esc(b.photo)}" alt="" onerror="this.remove()">` : ""}<span>${t.emoji}</span></div>
       <div>
         ${badge}
         <h1>${esc(b.name)}</h1>
-        <div class="biz-meta">${ratingLine(b)} <span>${esc(b.category || "")}</span> <span>${esc(b.city || "")}</span>${b.emergency ? '<span class="tag-mini">24/7</span>' : ""}</div>
+        <div class="biz-meta">${ratingLine(b)} <span>${esc(b.category || "")}</span> <span>${esc(b.city || "")}</span>${b.emergency ? '<span class="tag-mini">24/7</span>' : ""}${b.open_now === true && !b.emergency ? '<span class="tag-mini open">Open now</span>' : ""}${b.open_now === false ? '<span class="tag-mini closed">Closed now</span>' : ""}${b.price_level ? `<span>${esc(b.price_level)}</span>` : ""}</div>
         ${b.tagline ? `<p class="tagline">${esc(b.tagline)}</p>` : ""}
       </div>
       <div class="hero-actions" style="display:flex;gap:10px;flex-wrap:wrap">${actions}</div>
@@ -53,12 +53,15 @@
 
   function factsHTML(b) {
     const rows = [
-      ["Hours", b.hours],
+      ["Hours", b.weekly_hours?.length ? null : b.hours],
       ["Phone", !b.phone ? null : isDemoPhone(b.phone) ? `${esc(b.phone)} <span class="fine">(demo number, not in service)</span>` : `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>`],
       ["Location", esc(b.address || b.city)],
       ["Service area", b.service_area?.length ? esc(b.service_area.join(", ")) : null],
       ["In business", b.years_in_business ? `${b.years_in_business} years` : null],
       ["Emergency", b.emergency ? "24/7 emergency service" : null],
+      ["Payments", b.payments?.length ? esc(b.payments.join(", ")) : null],
+      ["Accessibility", b.accessibility?.length ? esc(b.accessibility.join(", ")) : null],
+      ["Parking", b.parking?.length ? esc(b.parking.join(", ")) : null],
       ["Website", b.website ? `<a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website)}</a>` : null],
     ].filter(([, v]) => v);
     return `<dl class="facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === "Hours" ? esc(v) : v}</dd>`).join("")}</dl>`;
@@ -66,6 +69,29 @@
 
   function leftHTML(b) {
     let html = `<div class="panel"><h2>About</h2>${b.about ? `<p style="margin:0 0 16px">${esc(b.about)}</p>` : ""}${factsHTML(b)}</div>`;
+    if (b.photos?.length > 1) {
+      html += `<div class="panel"><h2>Photos</h2><div class="gallery">${b.photos
+        .map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.thumb)}" alt="Photo of ${esc(b.name)}" loading="lazy" onerror="this.parentNode.remove()"></a>`)
+        .join("")}</div><p class="fine">Photos from Google${b.photos[0].credit ? `, by ${b.photos.map((p) => p.credit).filter(Boolean).slice(0, 3).map(esc).join(", ")}` : ""}.</p></div>`;
+    }
+    if (b.weekly_hours?.length) {
+      const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
+      html += `<div class="panel"><h2>Hours</h2><table class="prices hours">${b.weekly_hours
+        .map((line) => {
+          const [day, ...rest] = line.split(": ");
+          return `<tr${day === today ? ' class="today"' : ""}><td>${esc(day)}</td><td>${esc(rest.join(": "))}</td></tr>`;
+        })
+        .join("")}</table></div>`;
+    }
+    if (b.review_list?.length) {
+      html += `<div class="panel"><h2>What customers say</h2>${b.review_list
+        .map(
+          (r) => `<blockquote class="review"><div class="review-head">${r.rating ? `<span class="stars">${"★".repeat(Math.round(r.rating))}${"☆".repeat(5 - Math.round(r.rating))}</span>` : ""}
+            <strong>${r.author_url ? `<a href="${esc(r.author_url)}" target="_blank" rel="noopener">${esc(r.author)}</a>` : esc(r.author)}</strong>
+            <span class="fine">${esc(r.when)}</span></div><p>${esc(r.text.length > 420 ? r.text.slice(0, 420) + "…" : r.text)}</p></blockquote>`,
+        )
+        .join("")}<p class="fine">Reviews from Google. <a href="${esc(mapsHref(b))}" target="_blank" rel="noopener">See all ${b.reviews} reviews</a></p></div>`;
+    }
     if (b.services?.length) {
       html += `<div class="panel"><h2>Services</h2><ul class="svc-list">${b.services.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
     }
@@ -333,7 +359,7 @@
             business_name: b.name,
             owner_name: data.role ? `${data.owner_name} (${data.role})` : data.owner_name,
             category: b.category || "Local business",
-            city: b.city || "Central Indiana",
+            city: b.city || "",
             place_id: b.id,
             phone: data.phone,
             email: data.email,

@@ -21,6 +21,7 @@
       </a>
       <nav class="nav" aria-label="Main">
         <a href="#how">How it works</a>
+        <a href="#engine">Platform</a>
         <a href="#businesses">For businesses</a>
         <a class="btn btn-primary btn-sm" href="#businesses">Get Started Free</a>
       </nav>
@@ -33,12 +34,12 @@
       <div class="wrap" style="position:relative">
         <p class="eyebrow">Kennect And Interact</p>
         <h1>People. Businesses. <span class="accent">Connected.</span></h1>
-        <p class="lead">Ask KAI for what you need. Compare local businesses, then talk to their KAI to get a quote or request an appointment.</p>
+        <p class="lead">Ask KAI for what you need, anywhere in the US. Compare local businesses with real ratings, reviews, photos and hours, then talk to their KAI by chat or voice to get a quote or request an appointment.</p>
 
         <form class="askbar" id="askForm" role="search" autocomplete="off">
           <span class="kai-dot" aria-hidden="true"><svg viewBox="0 0 34 22"><path d="M1 12h7l3-8 5 15 4-11 2 4h11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <label class="sr-only" for="askInput">Ask KAI anything</label>
-          <input id="askInput" name="q" type="text" maxlength="500" placeholder="Ask KAI Anything… e.g. “I need a plumber in Carmel”">
+          <input id="askInput" name="q" type="text" maxlength="500" placeholder="Ask KAI Anything… e.g. “I need a plumber near me”">
           <button class="icon-btn" type="button" id="micBtn" aria-label="Speak to KAI" aria-pressed="false"></button>
           <button class="icon-btn send" type="submit" id="sendBtn" aria-label="Ask KAI"></button>
         </form>
@@ -47,6 +48,13 @@
         <div class="recent">
           <div class="recent-label" id="recentLabel">Popular searches</div>
           <div class="chips" id="recentChips"></div>
+        </div>
+
+        <div class="proof" aria-label="What KAI Pulse offers">
+          <div><b>Every US city</b><span>Any kind of local business, by city, ZIP or near you</span></div>
+          <div><b>Real data</b><span>Live Google ratings, reviews, photos and opening hours</span></div>
+          <div><b>AI that acts</b><span>Business KAIs answer by chat and voice, 24/7</span></div>
+          <div><b>Leads, not clicks</b><span>Quotes and appointments land in the business's CRM</span></div>
         </div>
       </div>
     </section>
@@ -58,10 +66,24 @@
           <p>No forms to hunt for and no endless scrolling. Just say what you need.</p>
         </div>
         <div class="steps">
-          <div class="step"><div class="num">1</div><h3>Ask KAI</h3><p>Type or speak what you need and where, like “my water heater is leaking in Fishers”.</p></div>
+          <div class="step"><div class="num">1</div><h3>Ask KAI</h3><p>Type or speak what you need and where, like “my water heater is leaking in Denver” or “dentist near me”.</p></div>
           <div class="step"><div class="num">2</div><h3>Compare businesses</h3><p>See ratings, reviews and hours. Ask follow-ups like “who's open now?” or “highest rated”.</p></div>
           <div class="step"><div class="num">3</div><h3>Talk to their KAI</h3><p>KAI Pulse businesses have their own KAI that answers questions about services, prices and area.</p></div>
           <div class="step"><div class="num">4</div><h3>Get it done</h3><p>Request a quote or an appointment in the chat, or call the business. You choose who to contact.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="engine">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>One engine, three KAIs</h2>
+          <p>The same KAI Pulse engine powers every conversation, so what a customer tells one KAI is already known by the next.</p>
+        </div>
+        <div class="agents">
+          <div class="step"><div class="num">1</div><h3>Consumer KAI</h3><p>Understands what people need in plain words, typed or spoken, searches live business data across the US and explains the options.</p></div>
+          <div class="step"><div class="num">2</div><h3>Business KAI chat</h3><p>Each KAI Pulse business gets an AI that answers from its own services, prices and FAQs, and captures quote and appointment requests.</p></div>
+          <div class="step"><div class="num">3</div><h3>Business KAI voice</h3><p>A voice agent that picks up the conversation where the consumer left off, qualifies the job and sends the request to the team.</p></div>
         </div>
       </div>
     </section>
@@ -109,7 +131,7 @@
   <footer class="site">
     <div class="wrap">
       <a class="logo" href="/"><svg viewBox="0 0 34 22" aria-hidden="true"><path d="M1 12h7l3-8 5 15 4-11 2 4h11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>KAI Pulse</span></a>
-      <span>KAI Pulse by Kennect.AI · Central Indiana test version</span>
+      <span>KAI Pulse by Kennect.AI · Business data from Google</span>
       <span><a href="/voice">Voice agent test</a> · <a href="/test">Test lab</a></span>
     </div>
   </footer>

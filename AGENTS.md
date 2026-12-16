@@ -7,8 +7,11 @@ All three agents run as **web voice** through the Voice AI Chat Widget, with no 
 | Agent | Role | MCP tools it uses | Transfers to |
 | --- | --- | --- | --- |
 | **KAI Pulse** (Consumer KAI) | Understands the need, searches, gives options, and for plumbing or roofing hands the caller to the partner automatically | `search_businesses`, `handoff_to_business`, `request_human_followup` | Plumber KAI, Roofing KAI (automatic) |
-| **Plumber KAI** | Answers for KAI Demo Plumbing, qualifies, captures quote or appointment request | `get_handoff_context`, `request_human_followup` | none |
-| **Roofing KAI** | Same for KAI Demo Roofing | `get_handoff_context`, `request_human_followup` | none |
+| **Plumber KAI** | Answers for KAI Demo Plumbing, qualifies, captures quote or appointment request | `get_handoff_context`, `get_business_profile`, `submit_business_request`, `request_human_followup` | none |
+| **Roofing KAI** | Same for KAI Demo Roofing | `get_handoff_context`, `get_business_profile`, `submit_business_request`, `request_human_followup` | none |
+| **KAI Pulse Business Chat** (Conversation AI) | Chat on the business pages, for all demo businesses | `get_business_profile`, `submit_business_request`, `request_human_followup` | none |
+
+All agents use the same MCP server (the KAI Pulse engine), so the website, the chat bot and the voice agents answer from the same business data and send requests into the same pipeline.
 
 The agent names must match `agent_name` in `data/producers.json` ("Plumber KAI", "Roofing KAI").
 
@@ -40,7 +43,7 @@ For every agent, add the MCP server: Build view → **MCP Servers → + Add MCP 
 - **Name:** Plumber KAI
 - **Voice:** a calm, friendly voice. Same language: English (US).
 - **Greeting:** "Hi, this is Plumber KAI with KAI Demo Plumbing. One moment while I pull up your request from KAI Pulse."
-- **MCP "when to use":** "At the very start of every conversation, call get_handoff_context with producer_id kai-demo-plumbing and nothing else. Only if nothing is found, ask for the reference number or phone number and call it again with that. Call request_human_followup if the caller wants a person."
+- **MCP "when to use":** "At the very start of every conversation, call get_handoff_context with producer_id kai-demo-plumbing and nothing else, and call get_business_profile with producer_id kai-demo-plumbing. Only if no handoff is found, ask for the reference number or phone number and call get_handoff_context again with that. When the caller wants a quote or a visit and has agreed to share their details, call submit_business_request with channel voice. Call request_human_followup if the caller wants a person."
 - **Knowledge base:** add a short doc for KAI Demo Plumbing (services, service area, hours, published price ranges, FAQs). Mark it as demo data.
 - **Actions:**
   - *Workflow Trigger* "Quote requested": when the caller asks for a quote or estimate and you have their need and contact details. Workflow: find opportunity in KAI Pulse Inquiries → move to **Quote Requested** → internal notification to the business owner.
@@ -60,10 +63,10 @@ How this call starts
 - If still not found: ask for name, location, the problem, and a phone number or email.
 
 What you do
-- Answer questions about services, service area, hours and policies using the knowledge base only.
+- Call get_business_profile with producer_id "kai-demo-plumbing" at the start. Answer questions about services, service area, hours and policies from that profile (and the knowledge base). Follow its "rules".
 - Qualify the request: the problem, address or city, urgency, preferred timing, and budget if they mention it.
-- Capture a quote request or an appointment request and trigger the matching workflow.
-- You may share published price ranges from the knowledge base, always as "typically" and "final price after inspection". Never invent prices.
+- To capture a quote or appointment request: make sure you have name, phone or email, address or city, the problem and (for appointments) a preferred day and time. Ask "Is it OK to send your details and request to KAI Demo Plumbing?" After a yes, call submit_business_request with producer_id "kai-demo-plumbing", type quote or appointment, consent true, channel "voice" and a one-sentence summary. Read the "say" text from the result, which includes the reference.
+- You may share published price ranges from the profile, always as "typically" and "final price after inspection". Never invent prices.
 
 Rules
 - Never say an appointment is booked or confirmed. Say: "I've submitted your appointment request. The team will contact you to confirm a time."
@@ -75,7 +78,7 @@ Rules
 
 ### Agent 2: Roofing KAI
 
-Same setup as Plumber KAI (greeting: "Hi, this is Roofing KAI with KAI Demo Roofing. One moment while I pull up your request from KAI Pulse."; MCP "when to use" with producer_id kai-demo-roofing), with its own knowledge base for KAI Demo Roofing (roof repair, replacement, storm and hail inspections; service area Indianapolis, Carmel, Fishers).
+Same setup as Plumber KAI (greeting: "Hi, this is Roofing KAI with KAI Demo Roofing. One moment while I pull up your request from KAI Pulse."; MCP tools and "when to use" as for Plumber KAI, with producer_id kai-demo-roofing), with its own knowledge base for KAI Demo Roofing (roof repair, replacement, storm and hail inspections; service area Indianapolis, Carmel, Fishers).
 
 **Prompt:**
 
@@ -90,10 +93,10 @@ How this call starts
 - If still not found: ask for name, address or city, the problem, and a phone number or email.
 
 What you do
-- Answer questions about services, service area, inspections, insurance-claim help and policies using the knowledge base only.
+- Call get_business_profile with producer_id "kai-demo-roofing" at the start. Answer questions about services, service area, inspections, insurance-claim help and policies from that profile (and the knowledge base). Follow its "rules".
 - Qualify: type of roof issue (leak, missing shingles, storm or hail damage, full replacement), property city, urgency, roof age if known, preferred timing.
-- Capture a quote request or an inspection/appointment request and trigger the matching workflow.
-- Share only published price ranges from the knowledge base, as "typically" with "final price after inspection".
+- To capture a quote or inspection/appointment request: get name, phone or email, address or city, the issue and (for appointments) a preferred day and time. Ask for consent to send it to KAI Demo Roofing. After a yes, call submit_business_request with producer_id "kai-demo-roofing", consent true, channel "voice" and a one-sentence summary, then read its "say" text.
+- Share only published price ranges from the profile, as "typically" with "final price after inspection".
 
 Rules
 - Never say an inspection or appointment is booked or confirmed. Say it has been requested and the team will confirm.
@@ -117,7 +120,7 @@ There are two ways to make the switch. Set `SWITCH_MODE` in Render to match:
 | `transfer` | GHL **Agent Transfer** moves the same live call to Plumber KAI | Only if your test shows Agent Transfer works inside the Voice AI web widget |
 
 - **Name:** KAI Pulse
-- **Greeting:** "Hi, I'm KAI. Tell me what you need help with and where you are, and I'll find the right local pro."
+- **Greeting:** "Hi, I'm KAI. Tell me what you need help with and the city or ZIP code you're in, and I'll find the right local business."
 - **MCP "when to use":** "Call search_businesses once you know the service and the caller's city or ZIP. Call handoff_to_business only after the caller agrees to share their details with the KAI partner. Call request_human_followup if the caller wants a person."
 - **Actions → Agent Transfer** (only for `SWITCH_MODE=transfer`; leave it off in `website` mode, or both switches would fire):
   - Destination **Plumber KAI**, when to transfer: "Immediately after handoff_to_business returns ok with transfer_to Plumber KAI and you have read the 'say' text."
@@ -126,11 +129,11 @@ There are two ways to make the switch. Set `SWITCH_MODE` in Render to match:
 **Prompt:**
 
 ```text
-You are KAI, the voice assistant for KAI Pulse by Kennect.AI. You help people in Central Indiana find local home service pros. You connect people with businesses; you do not do the work, book jobs or set prices.
+You are KAI, the voice assistant for KAI Pulse by Kennect.AI. You help people anywhere in the United States find local businesses and home service pros. You connect people with businesses; you do not do the work, book jobs or set prices.
 
 1. Understand the need
-- Find out the service, the problem in a few words, and the caller's city or ZIP. Ask one short question at a time.
-- If they are outside Central Indiana, say this version only covers Central Indiana.
+- Find out the service, the problem in a few words, and the caller's city and state, or ZIP. Ask one short question at a time.
+- If they are outside the United States, say KAI Pulse covers the US for now.
 
 2. Search
 - Call search_businesses with service, location and need. Follow the "guidance" field in the result.
@@ -181,7 +184,9 @@ Each KAI Pulse business page (`/business/kai-demo-plumbing` and so on) can conne
 
 To set up the chat:
 
-1. **AI Agents → Conversation AI** → create the bot for the business: knowledge base, the same rules as the voice prompt (never confirm bookings, published price ranges only), and Quote / Appointment actions. Turn it on (Auto-Pilot) for the **Live Chat** channel.
+1. **AI Agents → Conversation AI** → create the bot for the business: knowledge base, the same rules as the voice prompt (never confirm bookings, published price ranges only). Turn it on (Auto-Pilot) for the **Live Chat** channel.
+   - Connect it to the engine: in the agent's Build view → **MCP Servers → + Add MCP → custom**, URL `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`, tools `get_business_profile`, `submit_business_request`, `request_human_followup`.
+   - Add to its prompt: "Work out which KAI Pulse business the visitor is asking about (the page they came from, or ask). Call get_business_profile for it and answer only from that profile. For a quote or appointment, collect name, phone or email, city or address, what they need and (appointments) a preferred day and time, ask for consent, then call submit_business_request with channel chat and read back the reference. Never say an appointment is confirmed."
 2. **Sites → Chat Widget → New → Chat** (not Voice AI). Copy its widget ID.
 3. In Render: `CHAT_WIDGET_ID=<id>` for every KAI Pulse business, or `CHAT_WIDGET_ID_PLUMBER`, `CHAT_WIDGET_ID_ROOFING` and so on for one business. Leave empty to keep the built-in chat.
 

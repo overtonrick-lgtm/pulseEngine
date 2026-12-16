@@ -4,6 +4,7 @@
 import { producers, ghlWidgetsFor } from "./config.js";
 import { searchBusinesses } from "./tools.js";
 import { demoServices, demoBusinesses } from "./demo-places.js";
+import { placeDetails, cachedPlace, isGooglePlaceId, placesConfigured } from "./places.js";
 
 export const PAGE_SIZE = 4;
 
@@ -19,13 +20,20 @@ export function serviceLabel(key) {
   return demoServices.find((s) => s.key === key)?.label || (key ? key[0].toUpperCase() + key.slice(1) : "");
 }
 
+function cityOf(o) {
+  if (o.city) return o.city;
+  const parts = String(o.address || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (parts.length >= 3) return `${parts.at(-2)}, ${parts.at(-1).split(" ")[0]}`;
+  return parts.at(-2) || parts[0] || "";
+}
+
 function toCard(o) {
   const producer = o.producer_id ? producers.find((p) => p.id === o.producer_id) : null;
   const card = {
     id: producer ? producer.id : o.place_id,
     name: o.name,
     category: o.category || "",
-    city: (o.address || "").replace(/,\s*IN.*$/, "") || "",
+    city: cityOf(o),
     address: o.address || "",
     phone: o.phone || null,
     website: o.website || null,
@@ -36,6 +44,10 @@ function toCard(o) {
     open_now: o.open_now ?? null,
     emergency: Boolean(o.emergency || producer?.emergency),
     description: o.description || "",
+    photo: o.photo || null,
+    price_level: o.price_level || null,
+    lat: o.lat ?? null,
+    lng: o.lng ?? null,
     years_in_business: o.years_in_business ?? producer?.years_in_business ?? null,
     member: Boolean(producer),
     agent_name: producer?.agent_name || null,
@@ -52,7 +64,7 @@ function toCard(o) {
 export async function runSearch(q) {
   // q.service is already a service key, so no free text is passed (it could
   // pull in a partner from another trade, e.g. "water heater" for HVAC).
-  const out = await searchBusinesses({ service: q.service, location: q.location, limit: 40 });
+  const out = await searchBusinesses({ service: q.service, location: q.location, lat: q.lat, lng: q.lng, limit: 40 });
   let cards = out.options.map(toCard);
   if (q.open_now) cards = cards.filter((c) => c.emergency || c.open_now === true);
   if (q.members_only) cards = cards.filter((c) => c.member);
@@ -62,8 +74,8 @@ export async function runSearch(q) {
   const shown = cards.slice(0, page * PAGE_SIZE);
   return {
     service_key: out.service,
-    service_label: serviceLabel(out.service),
-    location: q.location,
+    service_label: serviceLabel(out.service || q.service),
+    location: q.location || q.location_label || "",
     total: cards.length,
     cards: shown,
     has_more: cards.length > shown.length,
@@ -76,7 +88,7 @@ export async function runSearch(q) {
 }
 
 /** A business for the profile page: a KAI Pulse member or any listed business. */
-export function getBusiness(id) {
+export async function getBusiness(id) {
   const producer = producers.find((p) => p.id === id);
   if (producer) {
     return {
@@ -127,6 +139,46 @@ export function getBusiness(id) {
       service_area: b.service_cities,
       demo: true,
     };
+  }
+  if (isGooglePlaceId(id) && placesConfigured()) {
+    let p = null;
+    try {
+      p = await placeDetails(id);
+    } catch (err) {
+      console.error("[profile] details failed:", err.message);
+      p = cachedPlace(id);
+    }
+    if (p) {
+      return {
+        id,
+        member: false,
+        source: "google",
+        name: p.name,
+        category: p.category,
+        city: p.city,
+        address: p.address,
+        phone: p.phone,
+        website: p.website,
+        maps_url: p.maps_url,
+        rating: p.rating,
+        reviews: p.reviews,
+        price_level: p.price_level,
+        hours: p.hours,
+        weekly_hours: p.weekly_hours,
+        open_now: p.open_now,
+        about: p.description,
+        photo: p.photo,
+        photos: p.photos || [],
+        review_list: p.review_list || [],
+        accessibility: p.accessibility || [],
+        payments: p.payments || [],
+        parking: p.parking || [],
+        lat: p.lat,
+        lng: p.lng,
+        services: [],
+        service_area: [],
+      };
+    }
   }
   const c = seen.get(id);
   return c ? { ...c, about: c.description, services: [], service_area: [] } : null;

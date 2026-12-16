@@ -1,7 +1,7 @@
 // Conversational search: KAI messages, visual result cards and follow-ups.
 // The conversation lives in sessionStorage so Back from a profile restores it.
 (function () {
-  const { ICONS, PULSE_SVG, esc, cardHTML, post, recent, voiceInput, speak, demoBanner } = window.KAI;
+  const { ICONS, PULSE_SVG, esc, cardHTML, post, recent, voiceInput, speak, demoBanner, locate } = window.KAI;
   const $ = (id) => document.getElementById(id);
   const KEY = "kai_conversation";
   demoBanner();
@@ -50,6 +50,9 @@
             extra += `<div class="see-more"><button class="btn btn-outline btn-sm" type="button" data-say="Show me more">See More</button></div>`;
           }
         }
+        if (i === last && t.need_location) {
+          extra += `<div class="suggest"><div class="chips light"><button type="button" class="chip geo" data-geo="1">${ICONS.pin}Use my location</button></div></div>`;
+        }
         if (i === last) extra += chips(t.suggestions);
         return kaiMsg(t.text, extra);
       })
@@ -80,8 +83,12 @@
     try {
       const out = await post("/api/kai/chat", { message: text, state: conv.state, history });
       conv.state = out.state || conv.state;
-      conv.turns.push({ role: "assistant", text: out.reply, search: out.search, suggestions: out.suggestions });
+      conv.turns.push({ role: "assistant", text: out.reply, search: out.search, suggestions: out.suggestions, need_location: out.need_location });
       if (voice) speak(out.reply);
+      // Already allowed location before? Use it straight away.
+      if (out.need_location) {
+        locate({ ask: false }).then((pos) => useLocation(pos, text)).catch(() => {});
+      }
     } catch (err) {
       conv.turns.push({ role: "assistant", text: err.message || "Something went wrong. Please try again." });
     } finally {
@@ -92,8 +99,35 @@
     }
   }
 
+  function lastAsk() {
+    for (let i = conv.turns.length - 1; i >= 0; i--) if (conv.turns[i].role === "user") return conv.turns[i].text;
+    return "near me";
+  }
+  function useLocation(pos, text) {
+    if (busy) return;
+    conv.state = { ...conv.state, lat: pos.lat, lng: pos.lng };
+    const last = conv.turns.at(-1);
+    if (last) last.need_location = false;
+    const ask = text || lastAsk();
+    send(/near me|nearby|around me|close to me/i.test(ask) ? ask : `${ask} near me`);
+  }
+
   // ---------- events ----------
-  $("thread").addEventListener("click", (e) => {
+  $("thread").addEventListener("click", async (e) => {
+    const g = e.target.closest("[data-geo]");
+    if (g) {
+      g.disabled = true;
+      g.lastChild.textContent = "Finding you…";
+      try {
+        useLocation(await locate());
+      } catch (err) {
+        g.disabled = false;
+        g.lastChild.textContent = "Use my location";
+        conv.turns.push({ role: "assistant", text: err.message });
+        render();
+      }
+      return;
+    }
     const b = e.target.closest("[data-say]");
     if (b) send(b.dataset.say);
   });
@@ -104,7 +138,7 @@
     $("askInput").value = "";
     if (editing) {
       editing = false;
-      $("askInput").placeholder = "Ask a follow-up… “who's open now?”, “what about Fishers?”";
+      $("askInput").placeholder = "Ask a follow-up… “who's open now?”, “what about a different city?”";
       return startNew(text);
     }
     send(text);

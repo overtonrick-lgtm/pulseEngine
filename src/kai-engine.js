@@ -3,12 +3,20 @@
 // The browser keeps the conversation state and sends it back each turn, so
 // the server stays stateless. Two engines produce the same response shape:
 //  - rules  : built in, always available, deterministic
-//  - claude : used when ANTHROPIC_API_KEY is set; falls back to rules on error
+//  - gemini : used when GEMINI_API_KEY is set (Google Gemini)
+//  - claude : used when ANTHROPIC_API_KEY is set and Gemini is not
+// The AI engines fall back to rules on any error.
 import { config } from "./config.js";
-import { demoServiceKey, findLocation, demoServices } from "./demo-places.js";
+import { demoServiceKey, demoCity, demoServices } from "./demo-places.js";
+import { parseLocation } from "./location.js";
 import { runSearch, serviceLabel } from "./kai-search.js";
+import { usingDemoData, coverageName } from "./tools.js";
 
-const EXAMPLE_CITIES = ["Indianapolis", "Carmel", "Fishers", "Greenwood"];
+const LIVE_CITIES = ["Austin, TX", "Denver, CO", "Chicago, IL", "Miami, FL"];
+const DEMO_CITIES = ["Indianapolis", "Carmel", "Fishers", "Greenwood"];
+export const exampleCities = () => (usingDemoData() ? DEMO_CITIES : LIVE_CITIES);
+
+const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
 /** Clean up whatever the browser sent as state. */
 export function cleanState(s = {}) {
@@ -17,6 +25,9 @@ export function cleanState(s = {}) {
     service: str(s.service),
     location: str(s.location, 80),
     location_label: str(s.location_label, 80),
+    // The person's position, sent by the browser only after they allow it.
+    lat: num(s.lat, 15, 72),
+    lng: num(s.lng, -180, -60),
     sort: ["best", "rating", "reviews"].includes(s.sort) ? s.sort : "best",
     open_now: Boolean(s.open_now),
     members_only: Boolean(s.members_only),
@@ -40,7 +51,7 @@ function describeFilters(f) {
 }
 
 export function summarize(search, state) {
-  const where = state.location_label || state.location;
+  const where = state.location_label === "your location" ? "you" : state.location_label || state.location;
   const label = search.service_label.toLowerCase();
   if (!search.total) {
     if (search.filters.members_only) {
@@ -71,7 +82,7 @@ export function suggestionsFor(search, state) {
   if (!state.open_now && search?.cards?.length) out.push("Open now or 24/7");
   if (!state.members_only && search?.members_in_results) out.push("Only KAI Pulse businesses");
   if (state.members_only || state.open_now || state.sort !== "best") out.push("Clear filters");
-  const other = EXAMPLE_CITIES.find((c) => c !== state.location);
+  const other = exampleCities().find((c) => c !== state.location && c !== state.location_label);
   if (other) out.push(`What about ${other}?`);
   return out.slice(0, 4);
 }
@@ -94,16 +105,31 @@ const RE = {
 async function rulesTurn(message, prev) {
   const text = String(message).trim();
   const s = { ...prev };
-  const svc = demoServiceKey(text);
-  const loc = findLocation(text);
+  const svc = demoServiceKey(text) || (usingDemoData() ? null : freeService(text));
+  let loc = parseLocation(text);
   let changed = false;
 
-  if (loc?.outside) {
+  if (loc?.near_me) {
+    if (s.lat != null && s.lng != null) loc = { query: "", label: "your location", near: true };
+    else if (s.location) loc = null; // keep the place already on screen
+    else {
+      if (svc) Object.assign(s, { service: svc, sort: "best", open_now: false, members_only: false, page: 1 });
+      return {
+        reply: `Sure. Where should I search? Tap "Use my location", or tell me a city or ZIP code.`,
+        state: s,
+        search: null,
+        need_location: true,
+        suggestions: exampleCities(),
+      };
+    }
+  }
+
+  if (loc && !loc.near && usingDemoData() && !demoCity(loc.query)) {
     return {
-      reply: `${loc.outside} is outside the area this version covers. KAI Pulse is starting in ${config.google.areaName}: try a city like Indianapolis, Carmel, Fishers or Anderson, or a ZIP code.`,
+      reply: `This test version only has sample listings for ${config.google.demoAreaName}. Try a city like Indianapolis, Carmel or Fishers, or a ZIP code there.`,
       state: s,
       search: null,
-      suggestions: EXAMPLE_CITIES.map((c) => `Search in ${c}`),
+      suggestions: DEMO_CITIES.map((c) => `Search in ${c}`),
     };
   }
 
@@ -111,8 +137,11 @@ async function rulesTurn(message, prev) {
     Object.assign(s, { service: svc, sort: "best", open_now: false, members_only: false, page: 1 });
     changed = true;
   }
-  if (loc?.city && loc.city !== s.location) {
-    Object.assign(s, { location: loc.city, location_label: loc.label, page: 1 });
+  if (loc?.near) {
+    if (s.location || s.location_label !== "your location") changed = true;
+    Object.assign(s, { location: "", location_label: "your location", page: 1 });
+  } else if (loc?.query && loc.query !== s.location) {
+    Object.assign(s, { location: loc.query, location_label: loc.label, page: 1 });
     changed = true;
   }
 
@@ -137,18 +166,19 @@ async function rulesTurn(message, prev) {
   if (!s.service) {
     const hello = RE.greet.test(text) ? "Hi! " : "";
     return {
-      reply: `${hello}What do you need help with? Tell me the service and your city, for example "a plumber in Carmel" or "a dog groomer near 46033".`,
+      reply: `${hello}What do you need help with? Tell me the service and your city, for example "a plumber in ${exampleCities()[0]}" or "a dog groomer near me".`,
       state: s,
       search: null,
       suggestions: ["Find a plumber near me", "Find a roofer near me", "Get a quote for new windows", "Book a dog groomer"],
     };
   }
-  if (!s.location) {
+  if (!s.location && s.location_label !== "your location") {
     return {
-      reply: `Sure, I can find ${serviceLabel(s.service).toLowerCase()} options. What city or ZIP code should I search near?`,
+      reply: `Sure, I can find ${serviceLabel(s.service).toLowerCase()} options. What city or ZIP code should I search near? You can also tap "Use my location".`,
       state: s,
       search: null,
-      suggestions: EXAMPLE_CITIES,
+      need_location: true,
+      suggestions: exampleCities(),
     };
   }
 
@@ -172,10 +202,29 @@ async function rulesTurn(message, prev) {
   return { reply: summarize(search, s), state: s, search, suggestions: suggestionsFor(search, s) };
 }
 
+// "I need a dentist in Austin" -> "dentist" (live search can find any business).
+function freeService(text) {
+  const t = String(text).toLowerCase().replace(/[?.!]/g, " ");
+  const m = t.match(/\b(?:need|find|finding|looking for|look for|want|get|book|recommend|suggest|search for|show me|any|best|good|top|cheap|affordable|local)\s+(?:me\s+)?(?:a|an|some|the|good|best|top|local|reliable|cheap)?\s*([a-z][a-z &'-]{2,40}?)(?=\s+(?:in|near|around|at|for|who|that|open|close|nearby|to)\b|\s*$)/);
+  const raw = m?.[1] || (/^[a-z][a-z &'-]{2,30}\s+(?:in|near)\b/.test(t) ? t.split(/\s+(?:in|near)\b/)[0] : "");
+  const svc = raw.replace(/\b(me|please|someone|somebody|place|places|company|companies)\b/g, "").replace(/\s+/g, " ").trim();
+  if (!svc || /^(help|it|this|that|one|something|anything)$/.test(svc)) return null;
+  return svc.slice(0, 50);
+}
+
 // ---------- entry point ----------
 
 export function usingClaude() {
   return Boolean(config.anthropic.apiKey);
+}
+
+export function usingGemini() {
+  return Boolean(config.gemini.apiKey);
+}
+
+/** Which engine answers Ask KAI: "gemini", "claude" or "rules". */
+export function kaiEngineName() {
+  return usingGemini() ? "gemini" : usingClaude() ? "claude" : "rules";
 }
 
 /**
@@ -184,6 +233,14 @@ export function usingClaude() {
  */
 export async function kaiChat({ message, state, history = [] }) {
   const prev = cleanState(state);
+  if (usingGemini()) {
+    try {
+      const { geminiTurn } = await import("./kai-gemini.js");
+      return { ...(await geminiTurn(message, prev, history)), engine: "gemini" };
+    } catch (err) {
+      console.error("[kai] Gemini unavailable, falling back:", err.message);
+    }
+  }
   if (usingClaude()) {
     try {
       const { claudeTurn } = await import("./kai-claude.js");

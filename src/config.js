@@ -28,21 +28,23 @@ export const config = {
     apiKey: process.env.GOOGLE_PLACES_API_KEY || "",
     // Hard stop so the demo can never run up a bill. Google's own quota cap
     // in the Cloud console should be set too.
-    dailyLimit: num(process.env.PLACES_DAILY_LIMIT, 300),
-    cacheMinutes: num(process.env.PLACES_CACHE_MINUTES, 30),
-    // Demo area: Central Indiana bounding box (lat/lng).
-    area: {
-      low: {
-        latitude: num(process.env.AREA_LOW_LAT, 39.45),
-        longitude: num(process.env.AREA_LOW_LNG, -86.65),
-      },
-      high: {
-        latitude: num(process.env.AREA_HIGH_LAT, 40.25),
-        longitude: num(process.env.AREA_HIGH_LNG, -85.7),
-      },
-    },
-    areaName: process.env.AREA_NAME || "Central Indiana",
-    defaultCity: process.env.AREA_DEFAULT_CITY || "Indianapolis, IN",
+    // Counts every billable call (search, details, photo).
+    dailyLimit: num(process.env.PLACES_DAILY_LIMIT, 2000),
+    cacheMinutes: num(process.env.PLACES_CACHE_MINUTES, 60),
+    // Live search covers the whole country. The built-in demo listings (no
+    // key set) only cover Central Indiana.
+    coverageName: process.env.COVERAGE_NAME || "the United States",
+    demoAreaName: "Central Indiana",
+    // Used only by the voice agents when a caller gives no location.
+    defaultCity: process.env.AREA_DEFAULT_CITY || "",
+  },
+
+  // Gemini powers Consumer KAI (Ask KAI) and the Business KAI chat when a key
+  // is set. "gemini-flash-latest" always points at Google's current Flash model.
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "",
+    model: process.env.GEMINI_MODEL || "gemini-flash-latest",
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash",
   },
 
   // Optional: Claude powers the KAI chat when a key is set. Without it the

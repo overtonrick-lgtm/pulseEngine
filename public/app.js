@@ -2,7 +2,7 @@
   const cfg = window.KAI_CONFIG || { widgets: {}, producers: [] };
   const $ = (sel, el = document) => el.querySelector(sel);
 
-  document.querySelectorAll("[data-area]").forEach((el) => (el.textContent = cfg.areaName || "Central Indiana"));
+  document.querySelectorAll("[data-area]").forEach((el) => (el.textContent = cfg.areaName || "the United States"));
   const DEMO = cfg.searchSource === "demo";
   if (DEMO) $("#demoStrip").hidden = false;
 

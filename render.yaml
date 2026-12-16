@@ -10,7 +10,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "22.12.0"
       - key: MCP_API_KEY
         generateValue: true
       - key: SWITCH_MODE
@@ -18,7 +18,11 @@ services:
       - key: GOOGLE_PLACES_API_KEY
         sync: false
       - key: PLACES_DAILY_LIMIT
-        value: "300"
+        value: "2000"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CHAT_WIDGET_ID
+        sync: false
       - key: GHL_PRIVATE_TOKEN
         sync: false
       - key: GHL_LOCATION_ID

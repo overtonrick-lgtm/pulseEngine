@@ -11,6 +11,7 @@
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   };
 
   // Placeholder "photo" for each kind of business (no real photos in V1 demo).
@@ -57,6 +58,9 @@
       b.category ? `<span>${esc(b.category)}</span>` : "",
       b.city ? `<span>${esc(b.city)}</span>` : "",
       b.emergency ? '<span class="tag-mini">24/7</span>' : "",
+      b.open_now === true && !b.emergency ? '<span class="tag-mini open">Open now</span>' : "",
+      b.open_now === false ? '<span class="tag-mini closed">Closed now</span>' : "",
+      b.price_level ? `<span>${esc(b.price_level)}</span>` : "",
     ].join("");
     const actions = b.member
       ? `<a class="btn btn-primary btn-sm" href="${profile}#chat">Talk to KAI</a>
@@ -67,12 +71,16 @@
          <a class="btn btn-outline btn-sm" href="${esc(mapsHref(b))}" target="_blank" rel="noopener">Get Directions</a>
          <a class="btn btn-ghost btn-sm" href="${profile}#claim">Claim This Business</a>`;
     return `<article class="biz-card${b.member ? " member" : ""}">
-      <a class="biz-img" style="--tile:${t.color}" href="${profile}" aria-label="${esc(b.name)} profile"><span aria-hidden="true">${t.emoji}</span></a>
+      <a class="biz-img${b.photo ? " has-photo" : ""}" style="--tile:${t.color}" href="${profile}" aria-label="${esc(b.name)} profile">${
+        b.photo
+          ? `<img src="${esc(b.photo)}" alt="" loading="lazy" onerror="this.remove()">`
+          : ""
+      }<span aria-hidden="true">${t.emoji}</span></a>
       <div class="biz-body">
         ${badge}
         <h3 class="biz-name"><a href="${profile}">${esc(b.name)}</a></h3>
         <div class="biz-meta">${meta}</div>
-        ${b.description ? `<p class="biz-desc">${esc(b.description)}${b.hours ? ` · ${esc(b.hours)}` : ""}</p>` : ""}
+        ${b.description || b.hours ? `<p class="biz-desc">${esc(b.description || "")}${b.description && b.hours ? " · " : ""}${esc(b.hours || "")}</p>` : ""}
         <div class="biz-actions">${actions}</div>
       </div>
     </article>`;
@@ -256,9 +264,28 @@
     const el = document.getElementById("demoNote");
     if (el) {
       el.hidden = false;
-      el.textContent = "Test version: businesses shown are fictional sample listings for Central Indiana.";
+      el.textContent = `Test version: businesses shown are fictional sample listings for ${cfg.areaName || "Central Indiana"}.`;
     }
   }
 
-  window.KAI = { esc, PULSE_SVG, ICONS, tile, stars, ratingLine, telHref, isDemoPhone, callable, ghl, mapsHref, cardHTML, post, recent, voiceInput, speak, demoBanner };
+  // The person's position for "near me" searches. Only asked for when they tap
+  // "Use my location" (or already allowed it). Rounded: about 1 km.
+  function locate({ ask = true } = {}) {
+    return new Promise(async (resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error("Your browser can't share a location. Type a city or ZIP instead."));
+      if (!ask) {
+        try {
+          const p = await navigator.permissions?.query({ name: "geolocation" });
+          if (p?.state !== "granted") return reject(new Error("not granted"));
+        } catch { return reject(new Error("not granted")); }
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: Math.round(pos.coords.latitude * 100) / 100, lng: Math.round(pos.coords.longitude * 100) / 100 }),
+        () => reject(new Error("Location is blocked. Type a city or ZIP code instead.")),
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
+      );
+    });
+  }
+
+  window.KAI = { locate, esc, PULSE_SVG, ICONS, tile, stars, ratingLine, telHref, isDemoPhone, callable, ghl, mapsHref, cardHTML, post, recent, voiceInput, speak, demoBanner };
 })();
