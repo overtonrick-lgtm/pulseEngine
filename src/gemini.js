@@ -7,14 +7,26 @@ import { config } from "./config.js";
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 let workingModel = null; // set after the first model that answers
 
+// Chat needs fast answers, so thinking is kept to the minimum each model allows.
+function thinkingFor(model) {
+  if (/gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 };
+  if (/gemini-2\.5-pro/.test(model)) return { thinkingBudget: 128 };
+  if (/gemini-3/.test(model)) return { thinkingLevel: "low" };
+  return null;
+}
+
 async function call(model, body) {
+  const thinking = thinkingFor(model);
+  if (thinking) body = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: thinking } };
+  const started = Date.now();
   const res = await fetch(`${BASE}/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": config.gemini.apiKey },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(20_000),
   });
   const data = await res.json().catch(() => ({}));
+  console.log(`[gemini] ${model} ${res.status} in ${Date.now() - started} ms`);
   if (!res.ok) {
     const err = new Error(`Gemini ${res.status}: ${data?.error?.message || res.statusText}`);
     err.status = res.status;
@@ -54,7 +66,7 @@ export async function generate({ system, contents, tools, temperature = 0.4, max
     } catch (err) {
       lastErr = err;
       // Unknown model or capacity problem: try the fallback. Anything else: stop.
-      if (![404, 400, 429, 500, 503].includes(err.status)) throw err;
+      if (![404, 400, 429, 500, 503].includes(err.status) && err.name !== "TimeoutError") throw err;
     }
   }
   throw lastErr;
