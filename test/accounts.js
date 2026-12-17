@@ -5,10 +5,8 @@ import assert from "node:assert/strict";
 process.env.PORT = "3995";
 process.env.GHL_PRIVATE_TOKEN = "tok-main";
 process.env.GHL_LOCATION_ID = "loc_main";
-process.env.GHL_PIPELINE_ID = "pipe_main";
 process.env.BUSINESS_GHL_PRIVATE_TOKEN = "tok-biz";
 process.env.BUSINESS_GHL_LOCATION_ID = "loc_biz";
-process.env.BUSINESS_GHL_PIPELINE_ID = "pipe_biz";
 process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
 process.env.UPSTASH_REDIS_REST_TOKEN = "redis-token";
 delete process.env.GOOGLE_PLACES_API_KEY;
@@ -47,8 +45,9 @@ globalThis.fetch = async (url, init = {}) => {
     if (path.startsWith("/opportunities/pipelines")) {
       const loc = token === "tok-main" ? "main" : "biz";
       return Response.json({
-        pipelines: [{
+        pipelines: [{ id: "other", name: "Sales", stages: [{ id: "x", name: "New" }] }, {
           id: `pipe_${loc}`,
+          name: loc === "main" ? "KAI Pulse Leads" : "A - KAI Pulse Inquiries",
           stages: loc === "main"
             ? [{ id: "m_new", name: "New Lead" }, { id: "m_routed", name: "Routed to Business" }]
             : [{ id: "b_new", name: "New Inquiry" }, { id: "b_quote", name: "Quote Requested" }, { id: "b_appt", name: "Appointment Requested" }],
@@ -73,7 +72,7 @@ let out = await submitBusinessRequest({
 });
 assert.equal(out.ok, true);
 const opps = ghlCalls.filter((c) => c.path === "/opportunities/");
-assert.deepEqual(opps.map((c) => [c.body.locationId, c.body.pipelineStageId]).sort(), [["loc_biz", "b_quote"], ["loc_main", "m_routed"]]);
+assert.deepEqual(opps.map((c) => [c.body.locationId, c.body.pipelineId, c.body.pipelineStageId]).sort(), [["loc_biz", "pipe_biz", "b_quote"], ["loc_main", "pipe_main", "m_routed"]]);
 const tagCalls = ghlCalls.filter((c) => /\/tags$/.test(c.path));
 assert.ok(tagCalls.find((c) => c.token === "tok-biz").body.tags.includes("kai-quote-request"));
 assert.ok(tagCalls.find((c) => c.token === "tok-main").body.tags.includes("routed:kai-demo-plumbing"));

@@ -11,6 +11,9 @@ import { config } from "./config.js";
 
 const env = (name) => (process.env[name] || "").trim();
 
+// Pipelines are found by name when no *_PIPELINE_ID is set.
+const DEFAULT_PIPELINE = { "GHL_": "KAI Pulse Leads", "BUSINESS_GHL_": "KAI Pulse Inquiries" };
+
 function makeAccount(label, prefix) {
   const token = env(`${prefix}PRIVATE_TOKEN`);
   const locationId = env(`${prefix}LOCATION_ID`);
@@ -20,6 +23,7 @@ function makeAccount(label, prefix) {
     token,
     locationId,
     pipelineId: env(`${prefix}PIPELINE_ID`),
+    pipelineName: env(`${prefix}PIPELINE_NAME`) || DEFAULT_PIPELINE[prefix] || "KAI Pulse Inquiries",
     newInquiryStageId: env(`${prefix}STAGE_NEW_INQUIRY_ID`),
   };
 }
@@ -57,8 +61,8 @@ export function ghlSummary() {
   const p = platformAccount();
   const b = makeAccount("business", "BUSINESS_GHL_");
   return {
-    main_crm: p ? { location_id: p.locationId, pipeline: Boolean(p.pipelineId) } : null,
-    business: b ? { location_id: b.locationId, pipeline: Boolean(b.pipelineId) } : p ? "same as main CRM" : null,
+    main_crm: p ? { location_id: p.locationId, pipeline: p.pipelineId || p.pipelineName } : null,
+    business: b ? { location_id: b.locationId, pipeline: b.pipelineId || b.pipelineName } : p ? "same as main CRM" : null,
   };
 }
 
@@ -161,37 +165,48 @@ export async function moveOpportunity(acct, opportunityId, stageId) {
   return call(acct, "PUT", `/opportunities/${opportunityId}`, { pipelineStageId: stageId });
 }
 
-// Pipeline stages, looked up once per sub-account and pipeline.
-const stageCache = new Map();
-async function pipelineStages(acct, pipelineId) {
-  const key = `${acct.locationId}|${pipelineId}`;
-  if (stageCache.has(key)) return stageCache.get(key);
+// Pipelines, looked up once per sub-account.
+const pipelineCache = new Map();
+async function pipelines(acct) {
+  if (pipelineCache.has(acct.locationId)) return pipelineCache.get(acct.locationId);
   const data = await call(acct, "GET", `/opportunities/pipelines?locationId=${encodeURIComponent(acct.locationId)}`);
-  const pipeline = (data?.pipelines || []).find((p) => p.id === pipelineId);
-  const stages = pipeline?.stages || [];
-  if (!stages.length) throw new Error(`Pipeline ${pipelineId} has no stages`);
-  stageCache.set(key, stages);
-  return stages;
+  const list = data?.pipelines || [];
+  pipelineCache.set(acct.locationId, list);
+  return list;
+}
+
+/** The account's pipeline: by id, else by exact name. null if there is none. */
+async function pipelineOf(acct) {
+  const list = await pipelines(acct);
+  const want = (acct.pipelineName || "").trim().toLowerCase();
+  return (
+    (acct.pipelineId && list.find((p) => p.id === acct.pipelineId)) ||
+    list.find((p) => String(p.name || "").trim().toLowerCase() === want) ||
+    (want && list.find((p) => String(p.name || "").toLowerCase().includes(want))) ||
+    (acct.pipelineId ? { id: acct.pipelineId, stages: [] } : null)
+  );
 }
 
 /**
- * Stage id in the account's pipeline: the first stage whose name matches `re`,
- * else the configured new-inquiry stage, else "New ..." or the first stage.
+ * { pipelineId, stageId } in the account's pipeline: the first stage whose
+ * name matches `re`, else the configured new-inquiry stage, else "New ..."
+ * or the first stage. null when the account has no pipeline.
  */
 export async function stageFor(acct, re) {
-  if (!acct.pipelineId) return null;
-  let stages;
+  let pipeline;
   try {
-    stages = await pipelineStages(acct, acct.pipelineId);
+    pipeline = await pipelineOf(acct);
   } catch (err) {
-    if (acct.newInquiryStageId) return acct.newInquiryStageId;
+    if (acct.pipelineId && acct.newInquiryStageId) return { pipelineId: acct.pipelineId, stageId: acct.newInquiryStageId };
     throw err;
   }
-  return (
+  if (!pipeline) return null;
+  const stages = pipeline.stages || [];
+  const stageId =
     (re && stages.find((s) => re.test(s.name))?.id) ||
     acct.newInquiryStageId ||
-    (stages.find((s) => /^new/i.test(s.name)) || stages[0]).id
-  );
+    (stages.find((s) => /^new/i.test(s.name)) || stages[0])?.id;
+  return stageId ? { pipelineId: pipeline.id, stageId } : null;
 }
 
 /**
@@ -204,14 +219,17 @@ export async function recordContact(acct, { name, phone, email, tags, source, no
   if (note) await addNote(acct, contact.id, note);
   let opportunity = null;
   let reused = false;
-  const stageId = opportunityName ? await stageFor(acct, stage).catch(() => null) : null;
-  if (stageId) {
-    opportunity = await findOpenOpportunity(acct, { contactId: contact.id, pipelineId: acct.pipelineId }).catch(() => null);
+  const target = opportunityName
+    ? await stageFor(acct, stage).catch((e) => (console.error("[ghl] pipeline:", e.message), null))
+    : null;
+  if (target) {
+    const { pipelineId, stageId } = target;
+    opportunity = await findOpenOpportunity(acct, { contactId: contact.id, pipelineId }).catch(() => null);
     reused = Boolean(opportunity);
     if (opportunity && moveExisting) {
       await moveOpportunity(acct, opportunity.id, stageId).catch((e) => console.error("[ghl] move stage:", e.message));
     } else if (!opportunity) {
-      opportunity = await createOpportunity(acct, { contactId: contact.id, name: opportunityName, pipelineId: acct.pipelineId, stageId });
+      opportunity = await createOpportunity(acct, { contactId: contact.id, name: opportunityName, pipelineId, stageId });
     }
   }
   return {
