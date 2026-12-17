@@ -2,8 +2,8 @@
 // page (Business KAI chat). Each one becomes a GHL contact with tags, a note
 // with the request and chat transcript, and an opportunity in the pipeline
 // at "Quote Requested" or "Appointment Requested".
-import { config, producers } from "./config.js";
-import * as ghl from "./ghl.js";
+import { producers } from "./config.js";
+import * as crm from "./crm.js";
 import * as store from "./store.js";
 
 const STAGE = {
@@ -67,53 +67,25 @@ export async function submitBusinessRequest(input) {
     crm: { status: "skipped", detail: "GHL not configured (dry run)" },
   };
 
-  if (ghl.ghlConfigured()) {
-    try {
-      const contact = await ghl.upsertContact({
-        name: rec.name,
-        phone: rec.phone,
-        email: rec.email,
-        tags: ["kai-pulse", "kai-lead", `kai-${rec.type}-request`, `producer:${producer.id}`, `service:${producer.service}`],
-        source: input.source ? `KAI Pulse ${input.source}` : "KAI Pulse website",
-      });
-      await ghl.addNote(contact.id, noteFor(rec, input.transcript));
-
-      const pipelineId = producer.pipeline_id || config.ghl.pipelineId;
-      let opportunity = null;
-      let stageId = null;
-      if (pipelineId) {
-        stageId =
-          (await ghl.stageIdByName(pipelineId, STAGE[rec.type]).catch(() => null)) ||
-          producer.stage_id || config.ghl.newInquiryStageId ||
-          (await ghl.newInquiryStageId(pipelineId).catch(() => null));
-      }
-      if (pipelineId && stageId) {
-        opportunity = await ghl.findOpenOpportunity({ contactId: contact.id, pipelineId }).catch(() => null);
-        if (opportunity) {
-          await ghl.moveOpportunity(opportunity.id, stageId).catch((e) => console.error("[lead] move stage:", e.message));
-        } else {
-          opportunity = await ghl.createOpportunity({
-            contactId: contact.id,
-            name: `${producer.name} - ${rec.name} - ${rec.type} - ${rec.inquiry_id}`,
-            pipelineId,
-            stageId,
-          });
-        }
-      }
-      rec.contact_id = contact.id;
-      rec.crm = { status: "ok", contact_id: contact.id, opportunity_id: opportunity?.id ?? null };
-    } catch (err) {
-      rec.crm = { status: "error", detail: err.message };
-      console.error("[lead] GHL error:", err.message);
-    }
-  } else {
-    console.log("[lead dry run]", noteFor(rec, input.transcript));
-  }
+  rec.crm = await crm.deliverLead(producer, {
+    name: rec.name,
+    phone: rec.phone,
+    email: rec.email,
+    tags: ["kai-pulse", "kai-lead", `kai-${rec.type}-request`, `producer:${producer.id}`, `service:${producer.service}`],
+    consumerTags: [`kai-${rec.type}-request`],
+    source: input.source ? `KAI Pulse ${input.source}` : "KAI Pulse website",
+    note: noteFor(rec, input.transcript),
+    opportunityName: `${producer.name} - ${rec.name} - ${rec.type} - ${rec.inquiry_id}`,
+    stage: STAGE[rec.type],
+    moveExisting: true,
+  });
+  if (rec.crm.contact_id) rec.contact_id = rec.crm.contact_id;
+  if (rec.crm.status === "skipped") console.log("[lead dry run]", noteFor(rec, input.transcript));
 
   if (rec.crm.status === "error") {
     return { ok: false, status: 502, error: "We couldn't send your request right now. Please try again or call the business." };
   }
-  store.saveInquiry(rec);
+  await store.saveInquiry(rec);
   const message =
     rec.type === "quote"
       ? `Thanks, ${rec.name.split(" ")[0]}. Your quote request went to ${producer.name}. They'll contact you with a price.`
@@ -122,6 +94,6 @@ export async function submitBusinessRequest(input) {
     ok: true,
     reference: rec.inquiry_id,
     message,
-    dry_run: !ghl.ghlConfigured(),
+    dry_run: rec.crm.status === "skipped",
   };
 }

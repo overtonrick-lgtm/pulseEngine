@@ -2,11 +2,11 @@
 // Every business in data/demo-businesses.json is fictional (invented names,
 // reserved 555-01xx phone numbers). As soon as a Google key is configured,
 // search goes to Google Places and this module is not used.
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { paths } from "./config.js";
 
-const data = JSON.parse(readFileSync(path.join(paths.root, "data", "demo-businesses.json"), "utf8"));
+import demoData from "../data/demo-businesses.json" with { type: "json" };
+const data = demoData;
 export const demoBusinesses = data.businesses;
 export const demoServices = data.services;
 

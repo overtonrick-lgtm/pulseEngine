@@ -3,6 +3,7 @@
 // Docs: https://developers.google.com/maps/documentation/places/web-service/op-overview
 // The API key stays on the server: photos are served through /api/photo.
 import { config } from "./config.js";
+import * as kv from "./kv.js";
 
 const API = "https://places.googleapis.com/v1";
 
@@ -58,7 +59,6 @@ const DETAIL_FIELDS = [
 const searchCache = new Map(); // query -> { at, results }
 const detailCache = new Map(); // place id -> { at, place }
 const photoCache = new Map(); // photo name -> { at, uri }
-const usage = { day: "", count: 0 };
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -68,21 +68,23 @@ export function placesConfigured() {
   return Boolean(config.google.apiKey);
 }
 
-export function placesUsage() {
-  if (usage.day !== today()) return { day: today(), count: 0, limit: config.google.dailyLimit };
-  return { ...usage, limit: config.google.dailyLimit };
+const month = () => today().slice(0, 7);
+
+/** Google calls made today and this month, against the caps. */
+export async function placesUsage() {
+  const [day, mon] = await Promise.all([kv.count(`places:day:${today()}`), kv.count(`places:month:${month()}`)]).catch(() => [0, 0]);
+  return { day: today(), count: day, limit: config.google.dailyLimit, month: month(), month_count: mon, month_limit: config.google.monthlyLimit };
 }
 
-function spend() {
+// Every billable Google call goes through here. The caps are shared by all
+// server instances (kv.js), so they hold on Vercel too.
+async function spend() {
   if (!config.google.apiKey) throw new Error("GOOGLE_PLACES_API_KEY is not set on the server.");
-  if (usage.day !== today()) {
-    usage.day = today();
-    usage.count = 0;
+  const [day, mon] = await Promise.all([kv.count(`places:day:${today()}`), kv.count(`places:month:${month()}`)]);
+  if (day >= config.google.dailyLimit || mon >= config.google.monthlyLimit) {
+    throw new Error("The search limit has been reached for now. Please try again later.");
   }
-  if (usage.count >= config.google.dailyLimit) {
-    throw new Error("Today's search limit has been reached. Please try again tomorrow.");
-  }
-  usage.count += 1;
+  await Promise.all([kv.incr(`places:day:${today()}`, 2 * 86400), kv.incr(`places:month:${month()}`, 32 * 86400)]);
 }
 
 function cached(map, key, minutes) {
@@ -162,7 +164,7 @@ function normalize(p) {
 }
 
 async function google(url, { method = "GET", fields, body } = {}) {
-  spend();
+  await spend();
   const res = await fetch(url, {
     method,
     headers: {

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -29,7 +28,9 @@ export const config = {
     // Hard stop so the demo can never run up a bill. Google's own quota cap
     // in the Cloud console should be set too.
     // Counts every billable call (search, details, photo).
-    dailyLimit: num(process.env.PLACES_DAILY_LIMIT, 2000),
+    // Defaults keep a month near Google's free monthly calls (about $10 at most).
+    dailyLimit: num(process.env.PLACES_DAILY_LIMIT, 150),
+    monthlyLimit: num(process.env.PLACES_MONTHLY_LIMIT, 1500),
     cacheMinutes: num(process.env.PLACES_CACHE_MINUTES, 60),
     // Live search covers the whole country. The built-in demo listings (no
     // key set) only cover Central Indiana.
@@ -54,11 +55,8 @@ export const config = {
     model: process.env.KAI_MODEL || "claude-opus-5-5",
   },
 
+  // GHL sub-accounts are read in ghl.js (main CRM GHL_*, business BUSINESS_GHL_*).
   ghl: {
-    token: process.env.GHL_PRIVATE_TOKEN || "",
-    locationId: process.env.GHL_LOCATION_ID || "",
-    pipelineId: process.env.GHL_PIPELINE_ID || "",
-    newInquiryStageId: process.env.GHL_STAGE_NEW_INQUIRY_ID || "",
     baseUrl: "https://services.leadconnectorhq.com",
     version: "2021-07-28",
   },
@@ -91,9 +89,9 @@ export function ghlWidgetsFor(producer) {
   };
 }
 
-export const producers = JSON.parse(
-  readFileSync(path.join(root, "data", "producers.json"), "utf8"),
-);
+// JSON imports (not fs reads) so serverless bundlers include the data.
+import producersData from "../data/producers.json" with { type: "json" };
+export const producers = producersData;
 
 export const paths = {
   root,

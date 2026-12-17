@@ -1,16 +1,16 @@
 {
   "name": "kai-pulse-service",
-  "version": "0.1.0",
-  "description": "KAI Pulse V1 test build: website + MCP server for GHL Voice AI (business search and handoff)",
+  "version": "1.0.0",
+  "description": "KAI Pulse: Ask KAI search across the US, business profiles and the MCP engine behind the GHL voice and chat agents",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
-    "test": "node test/smoke.js && node test/demo.js && node test/v1.js && node test/live.js"
+    "test": "node test/smoke.js && node test/demo.js && node test/v1.js && node test/live.js && node test/accounts.js"
   },
   "engines": {
-    "node": ">=22.9"
+    "node": ">=22.12"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { config, producers, paths } from "./config.js";
 import { handleMcpRequest } from "./mcp.js";
 import { placesUsage, photoUri } from "./places.js";
-import { ghlConfigured } from "./ghl.js";
+import { ghlConfigured, ghlSummary } from "./ghl.js";
+import { kvBackend } from "./kv.js";
 import { searchBusinesses, submitConsumerRequest, submitBusinessListing, usingDemoData, coverageName } from "./tools.js";
 import { demoServices } from "./demo-places.js";
 import { startSession, poll as pollSession } from "./switch.js";
@@ -19,7 +20,7 @@ app.set("trust proxy", 1); // Render sits behind a proxy
 app.use(express.json({ limit: "100kb" }));
 
 // ---------- health ----------
-app.get("/health", (_req, res) => {
+app.get("/health", async (_req, res) => {
   res.json({
     ok: true,
     google_key: Boolean(config.google.apiKey),
@@ -27,8 +28,11 @@ app.get("/health", (_req, res) => {
     kai_engine: kaiEngineName(),
     coverage: coverageName(),
     ghl: ghlConfigured(),
+    ghl_accounts: ghlSummary(),
+    shared_store: kvBackend,
+    host: process.env.VERCEL ? "vercel" : "server",
     mcp_tools: ["search_businesses", "handoff_to_business", "get_handoff_context", "get_business_profile", "submit_business_request", "request_human_followup"],
-    places_usage: placesUsage(),
+    places_usage: await placesUsage(),
     producers: producers.map((p) => p.id),
   });
 });
@@ -129,9 +133,9 @@ function formHandler(schema, fn) {
 // visitor starts talking, then polls for a handoff assigned to it.
 const sessionLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
 const pollLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false });
-app.post("/api/session", sessionLimiter, (_req, res) => res.json(startSession()));
-app.get("/api/session/:id", pollLimiter, (req, res) => {
-  const out = pollSession(req.params.id);
+app.post("/api/session", sessionLimiter, async (_req, res) => res.json(await startSession()));
+app.get("/api/session/:id", pollLimiter, async (req, res) => {
+  const out = await pollSession(req.params.id);
   res.status(out.ok ? 200 : 404).json(out);
 });
 
@@ -247,7 +251,11 @@ app.get("/config.js", (_req, res) => {
 
 app.use(express.static(paths.public, { extensions: ["html"] }));
 
-app.listen(config.port, () => {
+// On Vercel the app runs as a function (default export below) and public/ is
+// served by the CDN; locally and on other hosts it listens on PORT.
+export default app;
+
+if (!process.env.VERCEL) app.listen(config.port, () => {
   console.log(`KAI Pulse service on :${config.port}`);
   console.log(`  website  /`);
   console.log(`  MCP      POST /mcp${config.mcpApiKey ? " (key required)" : ""}`);
@@ -256,4 +264,5 @@ app.listen(config.port, () => {
   console.log(`  kai chat ${engine === "gemini" ? `Gemini (${config.gemini.model})` : engine === "claude" ? `Claude (${config.anthropic.model})` : "built-in rules (no GEMINI_API_KEY)"}`);
   console.log(`  coverage ${coverageName()}`);
   console.log(`  ghl      ${ghlConfigured() ? "configured" : "dry run (no GHL_PRIVATE_TOKEN / GHL_LOCATION_ID)"}`);
+  console.log(`  store    ${kvBackend}`);
 });

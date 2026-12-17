@@ -2,7 +2,7 @@
 import { config, producers } from "./config.js";
 import { searchPlaces, score } from "./places.js";
 import { searchDemo, demoServiceKey, demoServices } from "./demo-places.js";
-import * as ghl from "./ghl.js";
+import * as crm from "./crm.js";
 import * as store from "./store.js";
 import { assignSwitch } from "./switch.js";
 
@@ -252,7 +252,7 @@ export async function handoffToBusiness(input) {
   }
 
   const key = store.contactKey(input);
-  const dup = store.findDuplicate(producer.id, key);
+  const dup = await store.findDuplicate(producer.id, key);
   if (dup) {
     return {
       ok: true,
@@ -260,7 +260,7 @@ export async function handoffToBusiness(input) {
       inquiry_id: dup.inquiry_id,
       transfer_to: producer.agent_name,
       switch_mode: config.switchMode,
-      screen_switch: switchTo(producer, dup.inquiry_id),
+      screen_switch: await switchTo(producer, dup.inquiry_id),
       say: `You already have an open request with ${producer.name}, so I won't create a new one. ` + sayConnecting(producer, dup.inquiry_id),
     };
   }
@@ -285,50 +285,21 @@ export async function handoffToBusiness(input) {
     crm: { status: "skipped", detail: "GHL not configured (dry run)" },
   };
 
-  if (ghl.ghlConfigured()) {
-    try {
-      const contact = await ghl.upsertContact({
-        name: rec.name,
-        phone: rec.phone,
-        email: rec.email,
-        tags: ["kai-pulse", "kai-handoff", `producer:${producer.id}`, `service:${producer.service}`],
-      });
-      rec.contact_id = contact.id;
-      await ghl.addNote(contact.id, handoffNote(rec));
+  rec.crm = await crm.deliverLead(producer, {
+    name: rec.name,
+    phone: rec.phone,
+    email: rec.email,
+    tags: ["kai-pulse", "kai-handoff", `producer:${producer.id}`, `service:${producer.service}`],
+    consumerTags: ["kai-handoff"],
+    source: "KAI Pulse voice handoff",
+    note: handoffNote(rec),
+    opportunityName: `${producer.name} - ${rec.name || rec.phone || rec.email} - ${rec.inquiry_id}`,
+    stage: /new\s*inquiry/i,
+  });
+  if (rec.crm.contact_id) rec.contact_id = rec.crm.contact_id;
 
-      const pipelineId = producer.pipeline_id || config.ghl.pipelineId;
-      const stageId =
-        producer.stage_id || config.ghl.newInquiryStageId || (pipelineId ? await ghl.newInquiryStageId(pipelineId).catch(() => "") : "");
-      let opportunity = null;
-      let reused = false;
-      if (pipelineId && stageId) {
-        opportunity = await ghl.findOpenOpportunity({ contactId: contact.id, pipelineId }).catch(() => null);
-        reused = Boolean(opportunity);
-        if (!opportunity) {
-          opportunity = await ghl.createOpportunity({
-            contactId: contact.id,
-            name: `${producer.name} - ${rec.name || rec.phone || rec.email} - ${rec.inquiry_id}`,
-            pipelineId,
-            stageId,
-          });
-        }
-      }
-      rec.crm = {
-        status: "ok",
-        contact_id: contact.id,
-        new_contact: contact.isNew,
-        opportunity_id: opportunity?.id ?? null,
-        opportunity_reused: reused,
-        ...(pipelineId && stageId ? {} : { note: "Set GHL_PIPELINE_ID (and check the token has opportunities scopes) to create opportunities" }),
-      };
-    } catch (err) {
-      rec.crm = { status: "error", detail: err.message };
-      console.error("[handoff] GHL error:", err.message);
-    }
-  }
-
-  store.saveInquiry(rec);
-  const sw = switchTo(producer, rec.inquiry_id);
+  await store.saveInquiry(rec);
+  const sw = await switchTo(producer, rec.inquiry_id);
 
   return {
     ok: true,
@@ -344,8 +315,8 @@ export async function handoffToBusiness(input) {
 
 // In "website" mode the page swaps to the partner's voice agent by itself;
 // in "transfer" mode GHL's Agent Transfer moves the call.
-function switchTo(producer, inquiryId) {
-  store.markHandoff(inquiryId, producer.id);
+async function switchTo(producer, inquiryId) {
+  await store.markHandoff(inquiryId, producer.id);
   if (config.switchMode !== "website") return false;
   return assignSwitch({
     inquiry_id: inquiryId,
@@ -369,11 +340,11 @@ function publicContext(rec) {
 }
 
 export async function getHandoffContext({ inquiry_id, phone, email, producer_id }) {
-  let rec = inquiry_id ? store.getInquiry(inquiry_id) : null;
+  let rec = inquiry_id ? await store.getInquiry(inquiry_id) : null;
   // No reference or contact given: the caller was just switched over, so use
   // the newest handoff to this business from the last few minutes.
   if (!rec && !inquiry_id && !phone && !email) {
-    rec = store.claimRecentHandoff(producer_id);
+    rec = await store.claimRecentHandoff(producer_id);
     if (rec) return { found: true, source: "recent-handoff", context: publicContext(rec) };
     return {
       found: false,
@@ -382,22 +353,16 @@ export async function getHandoffContext({ inquiry_id, phone, email, producer_id 
   }
   if (!rec) {
     const key = store.contactKey({ phone, email });
-    if (key) rec = store.getLatestForContact(key);
+    if (key) rec = await store.getLatestForContact(key);
   }
   if (rec) return { found: true, source: "kai-pulse", context: publicContext(rec) };
 
   // Fallback after a restart: read the latest handoff note from GHL.
   const query = phone || email;
-  if (query && ghl.ghlConfigured()) {
+  if (query) {
     try {
-      const contact = await ghl.findContact(query);
-      if (contact) {
-        const notes = await ghl.listNotes(contact.id);
-        const note = notes
-          .filter((n) => String(n.body || "").startsWith("KAI Pulse handoff"))
-          .sort((a, b) => new Date(b.dateAdded) - new Date(a.dateAdded))[0];
-        if (note) return { found: true, source: "ghl-note", context: { contact_id: contact.id, note: note.body } };
-      }
+      const hit = await crm.findHandoffNote(producers.find((p) => p.id === producer_id), query);
+      if (hit) return { found: true, source: "ghl-note", context: hit };
     } catch (err) {
       console.error("[context] GHL lookup failed:", err.message);
     }
@@ -415,16 +380,14 @@ export async function requestHumanFollowup({ name, phone, email, reason, produce
   if (!phone && !email) return { ok: false, error: "Ask for a phone number or email first." };
   const tags = ["kai-pulse", "human-handoff"];
   if (producer_id) tags.push(`producer:${producer_id}`);
-  if (!ghl.ghlConfigured()) {
-    return { ok: true, crm: "skipped (dry run)", say: "I've asked a team member to follow up with you shortly." };
-  }
+  const note = `KAI Pulse human follow-up requested\nReason: ${reason || "-"}\nBusiness: ${producer_id || "KAI Pulse"}`;
+  const producer = producers.find((p) => p.id === producer_id);
   try {
-    const contact = await ghl.upsertContact({ name, phone, email, tags });
-    await ghl.addNote(
-      contact.id,
-      `KAI Pulse human follow-up requested\nReason: ${reason || "-"}\nBusiness: ${producer_id || "KAI Pulse"}`,
-    );
-    return { ok: true, say: "I've asked a team member to follow up with you shortly." };
+    const out = producer
+      ? await crm.deliverLead(producer, { name, phone, email, tags, consumerTags: ["human-handoff"], note, source: "KAI Pulse agent" })
+      : await crm.recordConsumer({ name, phone, email, tags, note, source: "KAI Pulse agent" });
+    if (out.status === "error") return { ok: false, error: out.detail };
+    return { ok: true, ...(out.status === "skipped" ? { crm: "skipped (dry run)" } : {}), say: "I've asked a team member to follow up with you shortly." };
   } catch (err) {
     return { ok: false, error: err.message };
   }
@@ -460,12 +423,11 @@ export async function submitBusinessListing(f) {
 }
 
 async function saveForm({ name, phone, email, tags, note }) {
-  if (!ghl.ghlConfigured()) {
+  const out = await crm.recordConsumer({ name, phone, email, tags, note });
+  if (out.status === "skipped") {
     console.log("[form dry run]", { name, phone, email, tags, note });
     return { ok: true, dry_run: true };
   }
-  const contact = await ghl.upsertContact({ name, phone, email, tags });
-  await ghl.addNote(contact.id, note);
   return { ok: true };
 }
 

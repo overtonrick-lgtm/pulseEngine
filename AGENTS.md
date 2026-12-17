@@ -2,6 +2,8 @@
 
 > **V1 website.** The main site (`/`) is now the Ask KAI conversational search with business profiles and a Business KAI chat on each KAI Pulse business page. The consumer always chooses the business; nothing switches automatically there. The voice agents below are the earlier voice test, still available at `/voice`.
 
+**Two sub-accounts.** KAI Test Business B is the KAI Pulse main CRM: every consumer lands there. KAI Test Business A is the demo business: Plumber KAI, Roofing KAI and the business chat bot live there, and its leads land in its "KAI Pulse Inquiries" pipeline. The engine is hosted on Vercel.
+
 All three agents run as **web voice** through the Voice AI Chat Widget, with no phone numbers.
 
 | Agent | Role | MCP tools it uses | Transfers to |
@@ -25,8 +27,8 @@ The agent names must match `agent_name` in `data/producers.json` ("Plumber KAI",
    New Inquiry → Contacted → Quote Requested → Appointment Requested → Scheduled → Won → Lost.
    Copy the pipeline ID and the New Inquiry stage ID (open the pipeline; the IDs are in the URL, or read them with the API).
 4. **Settings → Private Integrations** → new token with contacts and opportunities read/write. Copy the token and the Location ID (Settings → Business Profile).
-5. Put these in Render: `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID`, `GHL_STAGE_NEW_INQUIRY_ID`.
-6. Deploy the service first, so the MCP URL exists: `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`.
+5. Put these in Vercel. The business sub-account (where the agents live, KAI Test Business A): `BUSINESS_GHL_PRIVATE_TOKEN`, `BUSINESS_GHL_LOCATION_ID`, `BUSINESS_GHL_PIPELINE_ID`, `BUSINESS_GHL_STAGE_NEW_INQUIRY_ID`. The KAI Pulse main CRM (KAI Test Business B): `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID` (pipeline "KAI Pulse Leads": New Lead → Routed to Business → Won → Lost).
+6. Deploy the service first, so the MCP URL exists: `https://<app>.vercel.app/mcp?key=<MCP_API_KEY>`.
 
 ## Step 1: build the three agents
 
@@ -34,7 +36,7 @@ The agent names must match `agent_name` in `data/producers.json` ("Plumber KAI",
 
 For every agent, add the MCP server: Build view → **MCP Servers → + Add MCP → Add custom MCP**
 - Name: `KAI Pulse`
-- URL: `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`
+- URL: `https://<app>.vercel.app/mcp?key=<MCP_API_KEY>`
 - Tools: only the ones listed in the table above for that agent.
 - When to use (instructions): copy the line given under each agent below.
 
@@ -112,7 +114,7 @@ The switch to a partner agent is **automatic**. The consumer never picks an agen
 - **Plumbing or roofing request, with a partner covering the area:** KAI gives the top options, asks permission to share details, calls `handoff_to_business`, then the caller moves to Plumber KAI or Roofing KAI on its own.
 - **Any other service, or no partner in that area:** KAI only reads out the options from `search_businesses`. No switch.
 
-There are two ways to make the switch. Set `SWITCH_MODE` in Render to match:
+There are two ways to make the switch. Set `SWITCH_MODE` in Vercel to match:
 
 | `SWITCH_MODE` | How the caller moves | Use when |
 | --- | --- | --- |
@@ -165,9 +167,9 @@ Rules
 
 ## Step 2: widgets
 
-**Sites → Chat Widget → New → type Voice AI** (or from each agent's **Deploy** tab). Create one widget per agent and copy each widget ID into Render:
+**Sites → Chat Widget → New → type Voice AI** (or from each agent's **Deploy** tab). Create one widget per agent and copy each widget ID into Vercel:
 
-| Widget | Render variable |
+| Widget | Vercel variable |
 | --- | --- |
 | KAI Pulse | `WIDGET_ID_CONSUMER` |
 | Plumber KAI | `WIDGET_ID_PLUMBER` |
@@ -185,12 +187,12 @@ Each KAI Pulse business page (`/business/kai-demo-plumbing` and so on) can conne
 To set up the chat:
 
 1. **AI Agents → Conversation AI** → create the bot for the business: knowledge base, the same rules as the voice prompt (never confirm bookings, published price ranges only). Turn it on (Auto-Pilot) for the **Live Chat** channel.
-   - Connect it to the engine: in the agent's Build view → **MCP Servers → + Add MCP → custom**, URL `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`, tools `get_business_profile`, `submit_business_request`, `request_human_followup`.
+   - Connect it to the engine: in the agent's Build view → **MCP Servers → + Add MCP → custom**, URL `https://<app>.vercel.app/mcp?key=<MCP_API_KEY>`, tools `get_business_profile`, `submit_business_request`, `request_human_followup`.
    - Add to its prompt: "Work out which KAI Pulse business the visitor is asking about (the page they came from, or ask). Call get_business_profile for it and answer only from that profile. For a quote or appointment, collect name, phone or email, city or address, what they need and (appointments) a preferred day and time, ask for consent, then call submit_business_request with channel chat and read back the reference. Never say an appointment is confirmed."
 2. **Sites → Chat Widget → New → Chat** (not Voice AI). Copy its widget ID.
-3. In Render: `CHAT_WIDGET_ID=<id>` for every KAI Pulse business, or `CHAT_WIDGET_ID_PLUMBER`, `CHAT_WIDGET_ID_ROOFING` and so on for one business. Leave empty to keep the built-in chat.
+3. In Vercel: `CHAT_WIDGET_ID=<id>` for every KAI Pulse business, or `CHAT_WIDGET_ID_PLUMBER`, `CHAT_WIDGET_ID_ROOFING` and so on for one business. Leave empty to keep the built-in chat.
 
-Set up in the test sub-account: Conversation AI agent **KAI Pulse Business Chat** (prompt-based, Auto-Pilot, covers all four demo businesses) answering Live chat on the widget **Business KAI Chat Widget**, ID `6b1b27b10f7b09556681d2e4`. Render: `CHAT_WIDGET_ID=6b1b27b10f7b09556681d2e4`.
+Set up in the test sub-account: Conversation AI agent **KAI Pulse Business Chat** (prompt-based, Auto-Pilot, covers all four demo businesses) answering Live chat on the widget **Business KAI Chat Widget**, ID `6b1b27b10f7b09556681d2e4`. Vercel: `CHAT_WIDGET_ID=6b1b27b10f7b09556681d2e4`.
 
 Only one GHL widget can be on a page at a time, so the page swaps between the chat and voice widgets without reloading. A sub-account usually has one Conversation AI bot on Live Chat, so the demo businesses in one sub-account share it; a real member has its own sub-account and its own bot.
 

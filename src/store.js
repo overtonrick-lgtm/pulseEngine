@@ -1,11 +1,10 @@
-// In-memory handoff store. Fine for a demo: if the service restarts, context is
-// recovered from the GHL contact note (see getHandoffContext in tools.js).
-const byId = new Map();
-const byKey = new Map(); // `${producerId}|${contactKey}` -> inquiryId
-const byContact = new Map(); // contactKey -> latest inquiryId
+// Handoff store (shared across server instances through kv.js). If a record
+// is gone, context is recovered from the GHL contact note (see
+// getHandoffContext in tools.js).
+import * as kv from "./kv.js";
 
-const TTL_MS = 24 * 60 * 60 * 1000;
-const DEDUPE_MS = 24 * 60 * 60 * 1000;
+const TTL_SEC = 24 * 60 * 60; // records and duplicate check: 24 hours
+const RECENT_SEC = 5 * 60; // a handoff waits 5 minutes for the partner agent
 
 export function normPhone(phone) {
   if (!phone) return "";
@@ -20,60 +19,50 @@ export function contactKey({ phone, email }) {
   return "";
 }
 
-function sweep() {
-  const now = Date.now();
-  for (const [id, rec] of byId) {
-    if (now - rec.created_at > TTL_MS) byId.delete(id);
-  }
+export async function findDuplicate(producerId, key) {
+  if (!key) return null;
+  const id = await kv.get(`dup:${producerId}|${key}`);
+  return id ? getInquiry(id) : null;
 }
 
-export function findDuplicate(producerId, key) {
-  sweep();
-  const id = byKey.get(`${producerId}|${key}`);
-  const rec = id && byId.get(id);
-  if (rec && Date.now() - rec.created_at < DEDUPE_MS) return rec;
-  return null;
-}
-
-export function saveInquiry(rec) {
-  byId.set(rec.inquiry_id, rec);
+export async function saveInquiry(rec) {
+  await kv.set(`inq:${rec.inquiry_id}`, rec, TTL_SEC);
   if (rec.contact_key) {
-    byKey.set(`${rec.producer_id}|${rec.contact_key}`, rec.inquiry_id);
-    byContact.set(rec.contact_key, rec.inquiry_id);
+    await kv.set(`dup:${rec.producer_id}|${rec.contact_key}`, rec.inquiry_id, TTL_SEC);
+    await kv.set(`contact:${rec.contact_key}`, rec.inquiry_id, TTL_SEC);
   }
   return rec;
 }
 
-export function getInquiry(id) {
-  return byId.get(String(id || "").trim().toUpperCase()) ?? null;
+export async function getInquiry(id) {
+  return kv.get(`inq:${String(id || "").trim().toUpperCase()}`);
 }
 
-export function getLatestForContact(key) {
-  const id = byContact.get(key);
-  return id ? byId.get(id) ?? null : null;
+export async function getLatestForContact(key) {
+  const id = await kv.get(`contact:${key}`);
+  return id ? getInquiry(id) : null;
 }
 
 // Handoffs waiting to be picked up by the partner agent. When the partner
 // agent calls get_handoff_context with no reference, it gets the newest
 // handoff for its business from the last few minutes (each one only once).
-const RECENT_MS = 5 * 60 * 1000;
-const recent = []; // { inquiry_id, producer_id, at, claimed }
-
-export function markHandoff(inquiryId, producerId) {
+export async function markHandoff(inquiryId, producerId) {
   const now = Date.now();
-  while (recent.length && now - recent[0].at > RECENT_MS) recent.shift();
-  for (let i = recent.length - 1; i >= 0; i--) if (recent[i].inquiry_id === inquiryId) recent.splice(i, 1);
-  recent.push({ inquiry_id: inquiryId, producer_id: producerId, at: now, claimed: false });
+  const list = ((await kv.get("recent")) || []).filter((h) => now - h.at < RECENT_SEC * 1000 && h.inquiry_id !== inquiryId);
+  list.push({ inquiry_id: inquiryId, producer_id: producerId, at: now });
+  await kv.set("recent", list.slice(-50), RECENT_SEC);
 }
 
-export function claimRecentHandoff(producerId) {
+export async function claimRecentHandoff(producerId) {
   const now = Date.now();
-  for (let i = recent.length - 1; i >= 0; i--) {
-    const h = recent[i];
-    if (now - h.at > RECENT_MS) break;
-    if (h.claimed || (producerId && h.producer_id !== producerId)) continue;
-    h.claimed = true;
-    return byId.get(h.inquiry_id) ?? null;
+  const list = (await kv.get("recent")) || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const h = list[i];
+    if (now - h.at > RECENT_SEC * 1000) break;
+    if (producerId && h.producer_id !== producerId) continue;
+    // Each handoff is handed out once, even with several instances.
+    if (!(await kv.setOnce(`claimed:${h.inquiry_id}`, 1, RECENT_SEC))) continue;
+    return getInquiry(h.inquiry_id);
   }
   return null;
 }

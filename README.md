@@ -2,7 +2,7 @@
 
 KAI Pulse by Kennect.AI helps people anywhere in the US find a local business and get things done, and gives businesses an AI (chat and voice) that turns those conversations into leads in their CRM.
 
-One Node service (the **engine**), deployed on Render, with three parts:
+One Node service (the **engine**), deployed on Vercel, with three parts:
 
 1. **V1 website** (the client's Phase 01 flow, built around a conversation):
    - `/` Home (01B): one **Ask KAI Anything** bar, typed or spoken (browser speech recognition), and four recent-search shortcuts for this browser session. The defaults are Find a plumber near me, Find a roofer near me, Get a quote for new windows and Book a dog groomer.
@@ -48,13 +48,24 @@ Open http://localhost:3000. Test lab: http://localhost:3000/test. Health check: 
 
 `/test` shows the setup status (widgets, search source, CRM, switch mode), links to each voice agent, the test scenarios with the phrases to say, and a search inspector that shows the exact result and guidance the MCP tool returns to KAI.
 
-## Deploy to Render
+## Deploy to Vercel
 
-1. Push this folder to a GitHub repo.
-2. Render → New → Blueprint → pick the repo (it reads `render.yaml`). Or New → Web Service: build `npm ci`, start `npm start`, Node 22.
-3. Set the environment variables from `.env.example` in Render → Environment.
-4. Use the **Starter** plan for demos. On the free plan the service sleeps after 15 minutes idle, and the first voice tool call then takes 30–60 seconds, which breaks the conversation.
-5. Your MCP URL for GHL: `https://<app>.onrender.com/mcp?key=<MCP_API_KEY>`
+1. Vercel → Add New → Project → import the GitHub repo `overtonrick-lgtm/pulseEngine`. Framework preset: Express (detected). No build or output settings.
+2. Project → Storage → Marketplace → **Upstash for Redis** → create (free plan) and connect it to the project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which hold handoffs, voice-switch sessions and the Google usage caps across function instances.
+3. Project → Settings → Environment Variables: add the variables from `.env.example` (Production and Preview), then redeploy.
+4. Check `https://<app>.vercel.app/health`: `search_source: google`, `kai_engine: gemini`, `shared_store: redis`, and both GHL accounts.
+5. MCP URL for every GHL agent: `https://<app>.vercel.app/mcp?key=<MCP_API_KEY>`.
+
+`src/server.js` exports the Express app (Vercel runs it as one function, no cold-start sleep like Render's free plan); `public/` is served by Vercel's CDN; `vercel.json` maps `/business/<id>` to the profile page. Locally `npm start` still runs a normal server. `render.yaml` is kept for Render, but Vercel is the main host now.
+
+## Where records go in GHL
+
+| What happens | KAI Pulse main CRM (`GHL_*`, Business B) | Business sub-account (`BUSINESS_GHL_*`, Business A) |
+| --- | --- | --- |
+| Website forms, Get Started, Claim This Business | contact + tags + note | none |
+| Quote or appointment request (website, voice agent, chat agent) | contact tagged `routed:<business>`, note, opportunity in "KAI Pulse Leads" | contact, note (with transcript), opportunity at Quote / Appointment Requested |
+| Consumer KAI voice handoff | contact tagged `routed:<business>` | contact, handoff note, opportunity at New Inquiry |
+| "Talk to a person" for a business | contact tagged `human-handoff` | contact tagged `human-handoff` |
 
 ## Demo listings (no Google key)
 
