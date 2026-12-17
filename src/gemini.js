@@ -11,7 +11,7 @@ let workingModel = null; // set after the first model that answers
 function thinkingFor(model) {
   if (/gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 };
   if (/gemini-2\.5-pro/.test(model)) return { thinkingBudget: 128 };
-  if (/gemini-3/.test(model)) return { thinkingLevel: "low" };
+  if (/gemini-3|-latest$/.test(model)) return { thinkingLevel: "low" };
   return null;
 }
 

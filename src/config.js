@@ -41,12 +41,12 @@ export const config = {
   },
 
   // Gemini powers Consumer KAI (Ask KAI) and the Business KAI chat when a key
-  // is set. gemini-2.5-flash with thinking off answers fastest; the fallback
-  // "gemini-flash-latest" points at Google's current Flash model.
+  // is set. Flash-Lite with low thinking answers fast enough for chat (Google
+  // no longer offers gemini-2.5-flash to new API keys).
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "",
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-latest",
+    model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-lite-latest",
   },
 
   // Optional: Claude powers the KAI chat when a key is set. Without it the
