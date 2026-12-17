@@ -37,6 +37,18 @@ app.get("/health", async (_req, res) => {
   });
 });
 
+// AI check: one tiny Gemini call per model, with timing (no secrets returned).
+const diagLimiter = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
+app.get("/api/diag/ai", diagLimiter, async (_req, res) => {
+  if (!config.gemini.apiKey) return res.json({ gemini: "no key" });
+  const { probe } = await import("./gemini.js");
+  const out = [];
+  for (const model of [...new Set([config.gemini.model, config.gemini.fallbackModel, ...String(_req.query.models || "").split(",").filter(Boolean).slice(0, 3)])]) {
+    out.push(await probe(model));
+  }
+  res.json({ gemini: out });
+});
+
 // ---------- MCP endpoint for GHL Voice AI ----------
 function mcpAuth(req, res, next) {
   if (!config.mcpApiKey) return next();

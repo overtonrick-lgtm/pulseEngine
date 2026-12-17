@@ -76,3 +76,15 @@ export async function generate({ system, contents, tools, temperature = 0.4, max
 export function toContents(history) {
   return history.map((h) => ({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: h.text }] }));
 }
+
+/** One tiny request to a model: { model, ok, status, ms, text|error }. */
+export async function probe(model) {
+  const started = Date.now();
+  try {
+    const data = await call(model, { contents: [{ role: "user", parts: [{ text: "Reply with the word OK." }] }], generationConfig: { maxOutputTokens: 20 } });
+    const text = (data.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join("");
+    return { model, ok: true, ms: Date.now() - started, text };
+  } catch (err) {
+    return { model, ok: false, status: err.status || null, ms: Date.now() - started, error: String(err.message).slice(0, 300) };
+  }
+}
